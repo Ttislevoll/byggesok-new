@@ -1,0 +1,136 @@
+# Plan for Byggesøk
+
+Kravene står i [desc.md](../desc.md), begrepene i [GLOSSARY.md](../GLOSSARY.md) og de største beslutningene i [adr/](adr/).
+
+## Milepæl 1
+
+En fungerende webapp med kart, eiendomssøk, tegneverktøy, beregning og prosjektlagring for mur i Askøy (4627).
+
+### Avgrensning
+
+- Én bruker, lokalt, uten innlogging. Prosjektet får et eierfelt, så innlogging kan komme senere.
+- Mur er eneste tiltakstype. Tegneverktøy og datamodell er generelle.
+- Kommunen er en innstilling, ikke hardkodet. Et prosjekt hører til én kommune.
+- «Analyser tiltak» viser at analyse ikke er tilgjengelig, og at ingenting er kontrollert.
+- Ikke med: analyse, AI, rapporter, flyfoto, satellittbilde og ortofoto, utrulling.
+
+### Teknikk
+
+| Del | Valg |
+|---|---|
+| Backend | .NET 10, ett prosjekt og ett testprosjekt |
+| Data | EF Core, NetTopologySuite, lokal PostgreSQL 16 med PostGIS (ikke Docker) |
+| Frontend | Vite, React, TypeScript, TanStack Query, Tailwind, shadcn/ui |
+| Kart | OpenLayers i EPSG:25832 |
+| Tester | xUnit mot egen testdatabase, Vitest |
+
+```
+backend/
+  Byggesok.Api/
+    Prosjekter/      prosjekter og tiltaksdeler
+    Eiendom/         søk, teiger, forslag fra tegning
+    Karttjenester/   klienter mot offentlige tjenester
+    Database/        DbContext og migreringer
+  Byggesok.Tests/
+frontend/src/
+  kart/  tegning/  eiendom/  kartlag/  prosjekter/
+```
+
+### Datamodell
+
+| Entitet | Innhold |
+|---|---|
+| Prosjekt | navn, beskrivelse, kommunenummer, eier, opprettet, endret |
+| ProsjektEiendom | gnr, bnr, festenr, seksjonsnr, adresse, kilde (søk, kart, forslag) |
+| Teigkopi | geometri (25832), hentedato, kilde, nøyaktighetsopplysninger fra kilden |
+| Tiltaksdel | tiltakstype, navn, beskrivelse, geometri (punkt, linje, polygon i 25832), merknad |
+| Murdetaljer | murtype, materiale, oppgitt lengde, areal og høyde |
+
+- Kommunenummer ligger også på hver ProsjektEiendom, så kommunekryssende prosjekter kan støttes senere.
+- Beregnet lengde og areal utledes av geometrien og kopieres aldri inn i oppgitte mål.
+- Tomme oppgitte mål kan lagres, men markeres «Mangler». En mur tegnet som linje har ikke beregnet areal.
+- Felter for en tiltakstype holdes adskilt fra Tiltaksdel, så nye typer ikke endrer kjernen.
+- Hvilke eiendommer en tiltaksdel berører, beregnes fra geometrien og teigkopiene.
+
+### Skjermbilde
+
+| Venstre | Midten | Høyre |
+|---|---|---|
+| Prosjektinfo, eiendomssøk, tiltakstype, liste over tiltaksdeler, kartlag | Kart, tegneverktøy, måling, zoom | Valgt tiltaksdel, geometri, redigering, plass for analyseresultater, «Analyser tiltak» |
+
+Norsk grensesnitt for store PC-skjermer.
+
+### Datakilder
+
+| Behov | Kilde | Status |
+|---|---|---|
+| Bakgrunnskart | Kartverket WMTS, `utm32n` | Capabilities sjekket |
+| Adressesøk | `ws.geonorge.no/adresser/v1` | Svarer for 4627 |
+| Teiggrenser | `ws.geonorge.no/eiendom/v1` | Svarer for 4627, innholdet ikke kontrollert |
+| Eiendom fra klikk og tegning | `eiendom/v1/punkt/omrader` | Brukt i gammel demo |
+| Reguleringsplan og kommuneplan | DiBK NAP WMS | Brukt i gammel demo, ikke sjekket for Askøy |
+### Trinn
+
+Hvert trinn avsluttes med noe du kan prøve, og testene skal være grønne.
+
+| # | Trinn | Ferdig når |
+|---|---|---|
+| 1 | **Grunnmur**: prosjektstruktur, PostGIS (`sudo apt install postgresql-16-postgis-3`), databaser for utvikling og test, hemmeligheter utenfor git | Frontend henter svar fra backend, og backend bekrefter PostGIS |
+| 2 | **Kart**: tre kolonner, Kartverkets kart i 25832 over Askøy, zoom og panorering | Du kan navigere i kartet og se koordinater |
+| 3 | **Prosjekter**: opprette, liste, åpne, endre navn, slette | Et prosjekt overlever omstart |
+| 4 | **Eiendomssøk**: adresse og gnr/bnr, treffliste, zoom, teiggrense, eiendomsinfo, legg til i prosjekt | En ekte eiendom på Askøy ligger lagret med teigkopi |
+| 5 | **Eiendom fra kart**: klikk på teig, flere eiendommer, oppdater teigkopi | Prosjektet har flere eiendommer valgt fra kartet |
+| 6 | **Tegning**: punkt, linje, polygon, navn, tiltakstype mur, lagring med varsel om ulagrede endringer | Tegningen åpnes igjen med identiske koordinater (testet) |
+| 7 | **Redigering**: endre punkter, flytte, slette, angre og gjør om | Angre virker for alle endringer siden prosjektet ble åpnet |
+| 8 | **Mål og egenskaper**: beregnet lengde og areal, oppgitte mål, murfelter, geometrivisning, måleverktøy | Beregnede og oppgitte verdier kan ikke forveksles |
+| 9 | **Forslag fra tegning**: berørte eiendommer, bekreft for å legge til, varsel når noe ligger utenfor prosjektets eiendommer | En kabel over flere eiendommer foreslår alle |
+| 10 | **Kartlag**: av og på for teiger, tiltaksdeler, reguleringsplan og kommuneplan | Planlagene vises riktig plassert på Askøy |
+| 11 | **Avslutning**: «Analyser tiltak», feilmeldinger når kilder er nede, gjennomgang | Hele flyten er prøvd på en ekte eiendom |
+
+### Forslag som ikke er diskutert
+
+Si fra hvis noe av dette er feil.
+
+- Lengder vises med én desimal og areal i hele m². Full presisjon lagres.
+- Måleverktøyet (fra `desc.md`) er midlertidig og lagres ikke.
+- Beregnede verdier merkes med at de bygger på tegningen, ikke på oppmåling.
+
+### Risikoer
+
+- **Eiendomsgrenser:** Matrikkelgrenser har varierende nøyaktighet. Appen må ikke fremstille dem som juridisk dokumenterte.
+- **Offentlige tjenester:** De kan være trege eller nede. Lagrede teigkopier gjør at prosjekter kan åpnes likevel.
+
+## Senere
+
+Rekkefølgen er et forslag og planlegges på nytt før hver milepæl.
+
+| Milepæl | Innhold |
+|---|---|
+| 2 | **Geografisk analyse**: overlapp og avstander mot arealformål, hensynssoner, byggegrenser og fareområder |
+| 3 | **Plandokumenter**: opplasting av PDF per plan, Qdrant, søk med sitat og sidetall |
+| 4 | **AI-assistent**: oppfølgingsspørsmål og oppdaterte vurderinger |
+| 5 | **Arbeidsliste og rapport** |
+| 6 | **Flere tiltakstyper og kommuner** |
+
+Alle funn skal merkes som **verifisert faktum**, **automatisk regelkontroll**, **AI-vurdering** eller **ikke kontrollert**, med kilde og hentedato.
+
+### Agenter (forslag)
+
+Bygges i .NET. Kommunen er et valg agentene får med seg, se [ADR 0002](adr/0002-en-agentimplementasjon-for-alle-kommuner.md).
+
+| Rolle | Oppgave | Når |
+|---|---|---|
+| Planagent | Svarer fra kommunens dokumenter og pbl, TEK17, SAK10, med sitat | Milepæl 3 |
+| Avklaringsagent | Finner manglende opplysninger og stiller spørsmål | Milepæl 4 |
+| Verifiseringsagent | Kontrollerer at påstander har dekning i kilden | Milepæl 4 |
+| Søknadsagent | Utkast til byggesøknad | Etter milepæl 5 |
+| Nabovarselagent | Utkast til nabovarsel | Etter milepæl 5 |
+
+AI tolker og forklarer. Den lager ikke geografiske eller juridiske fakta.
+
+## Åpne spørsmål til senere
+
+- Hvordan få lovlig tilgang til Askøys plandokumenter automatisk (Norkart eller kommunen)? Ingen skraping.
+- Hvilke krav og grenseverdier gjelder for mur? Må komme fra deg eller en fagperson. Se `docs/sjekker-apne-punkter.md` i `byggesok-old`.
+- Hvilken språkmodell og leverandør skal agentene bruke?
+- Hvordan skal appen driftes, og trengs innlogging?

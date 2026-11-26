@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="Byggesok.Api/Byggesok.Api.csproj" />
+  <Project Path="Byggesok.Tests/Byggesok.Tests.csproj" />
+</Solution>
