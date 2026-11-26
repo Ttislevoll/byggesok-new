@@ -1,0 +1,48 @@
+import TileLayer from 'ol/layer/Tile'
+import Projection from 'ol/proj/Projection'
+import WMTS from 'ol/source/WMTS'
+import WMTSTileGrid from 'ol/tilegrid/WMTS'
+import View from 'ol/View'
+import type { Kommune } from '@/kommune'
+
+// EUREF89 UTM sone 32, se docs/adr/0001-epsg-25832-i-hele-kjeden.md
+const utm32 = new Projection({ code: 'EPSG:25832', units: 'm' })
+
+// Rutenettet «utm32n» i Kartverkets WMTSCapabilities
+const origo = [-2000000, 9045984]
+const nivåer = Array.from({ length: 19 }, (_, nivå) => nivå)
+const oppløsninger = nivåer.map((nivå) => 21664 / 2 ** nivå)
+
+export function lagBakgrunnskart() {
+  return new TileLayer({
+    source: new WMTS({
+      url: 'https://cache.kartverket.no/v1/wmts/1.0.0/{Layer}/default/{TileMatrixSet}/{TileMatrix}/{TileRow}/{TileCol}.png',
+      requestEncoding: 'REST',
+      layer: 'topo',
+      style: 'default',
+      matrixSet: 'utm32n',
+      format: 'image/png',
+      projection: utm32,
+      tileGrid: new WMTSTileGrid({
+        origin: origo,
+        resolutions: oppløsninger,
+        matrixIds: nivåer.map((nivå) => String(nivå).padStart(2, '0')),
+      }),
+      attributions: '© <a href="https://www.kartverket.no/">Kartverket</a>',
+    }),
+  })
+}
+
+const startNivå = 11
+const fjernesteNivå = 5
+const nærmesteNivå = nivåer.length - 1
+
+export function lagKartvisning(kommune: Kommune) {
+  return new View({
+    projection: utm32,
+    center: kommune.senter,
+    resolution: oppløsninger[startNivå],
+    maxResolution: oppløsninger[fjernesteNivå],
+    minResolution: oppløsninger[nærmesteNivå],
+  })
+}
