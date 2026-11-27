@@ -9,6 +9,9 @@ public class Prosjekt
     /// <summary>Tomt til prosjektet har fått en eiendom.</summary>
     public string? Kommunenummer { get; set; }
 
+    public string? Kommunenavn { get; set; }
+    public List<ProsjektEiendom> Eiendommer { get; set; } = [];
+
     /// <summary>Uten innlogging er det én bruker, «lokal».</summary>
     public required string Eier { get; set; }
 

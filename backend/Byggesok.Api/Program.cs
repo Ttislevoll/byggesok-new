@@ -1,4 +1,7 @@
 using Byggesok.Api.Database;
+using Byggesok.Api.Eiendom;
+using Byggesok.Api.MapServices;
+using Byggesok.Api.Prosjekter;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -9,9 +12,15 @@ builder.Services.AddDbContext<ByggesokDbContext>(options =>
         npgsql => npgsql.UseNetTopologySuite()));
 
 builder.Services.AddControllers();
+builder.Services.AddMapServices();
+builder.Services.AddScoped<EiendomLookup>();
+builder.Services.AddScoped<ProsjektEiendomService>();
+builder.Services.AddProblemDetails();
+builder.Services.AddExceptionHandler<SourceUnavailableHandler>();
 
 var app = builder.Build();
 
+app.UseExceptionHandler();
 app.MapControllers();
 
 app.Run();

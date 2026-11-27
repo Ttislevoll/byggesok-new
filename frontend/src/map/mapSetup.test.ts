@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { lagBakgrunnskart, lagKartvisning, norge } from './mapSetup'
+import { lagBakgrunnskart, lagKartvisning, norge, teigFeatures, utstrekning } from './mapSetup'
 
 // Forventede verdier er regnet ut for hånd fra Kartverkets WMTSCapabilities for utm32n:
 // øvre venstre hjørne (-2000000, 9045984), og flisbredde 1354 m på nivå 12.
@@ -26,4 +26,18 @@ test.each([
   expect(øst).toBeLessThan(østgrense)
   expect(nord).toBeGreaterThan(sør)
   expect(nord).toBeLessThan(nordgrense)
+})
+
+test('teiger tegnes med uendrede koordinater, og utsnittet dekker alle', () => {
+  const teig = (koordinater: number[][]) => ({
+    koordinater: [koordinater],
+    nøyaktighetsklasse: null,
+    flereMatrikkelenheter: false,
+    uregistrertJordsameie: false,
+  })
+  const a = [[291074.42, 6704324.16], [291067.29, 6704319.66], [291061.8, 6704330.27], [291074.42, 6704324.16]]
+  const b = [[292000, 6705000], [292010, 6705000], [292010, 6705010], [292000, 6705000]]
+
+  expect(teigFeatures([teig(a)])[0].getGeometry()!.getCoordinates()).toEqual([a])
+  expect(utstrekning([teig(a), teig(b)])).toEqual([291061.8, 6704319.66, 292010, 6705010])
 })

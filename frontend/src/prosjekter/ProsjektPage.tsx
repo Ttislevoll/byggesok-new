@@ -1,5 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
+import { Fragment } from 'react'
 import { useNavigate, useParams } from 'react-router'
+import { ProsjektEiendommer } from '@/eiendom/ProsjektEiendommer'
 import { hentProsjekter } from './api'
 import { ProsjektDetails } from './ProsjektDetails'
 
@@ -11,7 +13,12 @@ export function ProsjektPage() {
 
   if (prosjekt) {
     // key: ny tilstand for hvert prosjekt
-    return <ProsjektDetails key={prosjekt.id} prosjekt={prosjekt} onSlettet={() => naviger('/')} />
+    return (
+      <Fragment key={prosjekt.id}>
+        <ProsjektDetails prosjekt={prosjekt} onSlettet={() => naviger('/')} />
+        <ProsjektEiendommer prosjekt={prosjekt} />
+      </Fragment>
+    )
   }
   if (prosjekter.isPending) return <p className="text-sm">Henter prosjektet …</p>
   return (

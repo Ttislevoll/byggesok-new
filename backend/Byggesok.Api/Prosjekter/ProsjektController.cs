@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using Byggesok.Api.Database;
+using Byggesok.Api.Eiendom;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
@@ -7,32 +8,27 @@ namespace Byggesok.Api.Prosjekter;
 
 public record ProsjektSkjema([Required, MaxLength(200)] string Navn, string? Beskrivelse);
 
-public record ProsjektSvar(
-    Guid Id, string Navn, string? Beskrivelse, string? Kommunenummer, DateTimeOffset Opprettet, DateTimeOffset Endret)
-{
-    public static ProsjektSvar Fra(Prosjekt p) =>
-        new(p.Id, p.Navn, p.Beskrivelse, p.Kommunenummer, p.Opprettet, p.Endret);
-}
+public record NyttProsjekt([Required, MaxLength(200)] string Navn, string? Beskrivelse, Matrikkel? Eiendom);
 
 [ApiController]
 [Route("api/prosjekter")]
-public class ProsjektController(ByggesokDbContext db) : ControllerBase
+public class ProsjektController(ByggesokDbContext db, ProsjektEiendomService eiendommer) : ControllerBase
 {
     private static string? Rens(string? tekst) => string.IsNullOrWhiteSpace(tekst) ? null : tekst.Trim();
 
     [HttpGet]
     public async Task<IReadOnlyList<ProsjektSvar>> Liste(CancellationToken ct)
     {
-        var prosjekter = await db.Prosjekter.AsNoTracking().OrderByDescending(p => p.Endret).ToListAsync(ct);
+        var prosjekter = await db.Prosjekter.AsNoTracking().Include(p => p.Eiendommer).OrderByDescending(p => p.Endret).ToListAsync(ct);
         return prosjekter.Select(ProsjektSvar.Fra).ToList();
     }
 
     [HttpGet("{id:guid}")]
     public async Task<ActionResult<ProsjektSvar>> Hent(Guid id, CancellationToken ct) =>
-        await db.Prosjekter.FindAsync([id], ct) is { } prosjekt ? ProsjektSvar.Fra(prosjekt) : NotFound();
+        await Finn(id, ct) is { } prosjekt ? ProsjektSvar.Fra(prosjekt) : NotFound();
 
     [HttpPost]
-    public async Task<ActionResult<ProsjektSvar>> Opprett(ProsjektSkjema skjema, CancellationToken ct)
+    public async Task<ActionResult<ProsjektSvar>> Opprett(NyttProsjekt skjema, CancellationToken ct)
     {
         var nå = DateTimeOffset.UtcNow;
         var prosjekt = new Prosjekt
@@ -43,6 +39,12 @@ public class ProsjektController(ByggesokDbContext db) : ControllerBase
             Opprettet = nå,
             Endret = nå,
         };
+        if (skjema.Eiendom is not null)
+        {
+            // Svikter dette, opprettes heller ikke prosjektet
+            var (_, avslag) = await eiendommer.LeggTil(prosjekt, skjema.Eiendom, ct);
+            if (avslag is not null) return Problem(statusCode: avslag.Status, title: avslag.Melding);
+        }
         db.Prosjekter.Add(prosjekt);
         await db.SaveChangesAsync(ct);
         return CreatedAtAction(nameof(Hent), new { id = prosjekt.Id }, ProsjektSvar.Fra(prosjekt));
@@ -51,7 +53,7 @@ public class ProsjektController(ByggesokDbContext db) : ControllerBase
     [HttpPut("{id:guid}")]
     public async Task<ActionResult<ProsjektSvar>> Endre(Guid id, ProsjektSkjema skjema, CancellationToken ct)
     {
-        if (await db.Prosjekter.FindAsync([id], ct) is not { } prosjekt) return NotFound();
+        if (await Finn(id, ct) is not { } prosjekt) return NotFound();
 
         prosjekt.Navn = skjema.Navn.Trim();
         prosjekt.Beskrivelse = Rens(skjema.Beskrivelse);
@@ -66,4 +68,7 @@ public class ProsjektController(ByggesokDbContext db) : ControllerBase
         var slettet = await db.Prosjekter.Where(p => p.Id == id).ExecuteDeleteAsync(ct);
         return slettet == 0 ? NotFound() : NoContent();
     }
+
+    private Task<Prosjekt?> Finn(Guid id, CancellationToken ct) =>
+        db.Prosjekter.Include(p => p.Eiendommer).SingleOrDefaultAsync(p => p.Id == id, ct);
 }

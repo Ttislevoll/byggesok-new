@@ -31,7 +31,7 @@ export function ProsjektDetails({ prosjekt, onSlettet }: { prosjekt: Prosjekt; o
         prosjekt={prosjekt}
         knapp="Lagre"
         lagrer={endring.isPending}
-        feilet={endring.isError}
+        feil={endring.error}
         onLagre={endring.mutate}
         onAvbryt={() => {
           endring.reset()
@@ -44,7 +44,11 @@ export function ProsjektDetails({ prosjekt, onSlettet }: { prosjekt: Prosjekt; o
   return (
     <section className="flex flex-col gap-2 text-sm">
       <h2 className="text-base font-semibold break-words">{prosjekt.navn}</h2>
-      {prosjekt.kommunenummer && <p className="text-muted-foreground">Kommune {prosjekt.kommunenummer}</p>}
+      {prosjekt.kommunenummer && (
+        <p className="text-muted-foreground">
+          {prosjekt.kommunenavn} kommune ({prosjekt.kommunenummer})
+        </p>
+      )}
       {prosjekt.beskrivelse && <p className="break-words whitespace-pre-wrap">{prosjekt.beskrivelse}</p>}
 
       {visning === 'slett' ? (

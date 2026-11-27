@@ -3,9 +3,25 @@ import { Link } from 'react-router'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { ServerStatus } from '@/status/ServerStatus'
-import { hentProsjekter } from './api'
+import { hentProsjekter, type Prosjekt } from './api'
 
 const dato = new Intl.DateTimeFormat('nb-NO', { dateStyle: 'long' })
+
+const maksPåKortet = 3
+
+function ProsjektCardEiendommer({ eiendommer }: { eiendommer: Prosjekt['eiendommer'] }) {
+  if (eiendommer.length === 0) return null
+  return (
+    <ul aria-label="Eiendommer">
+      {eiendommer.slice(0, maksPåKortet).map((e) => (
+        <li key={e.id} className="break-words">
+          {e.adresser[0] ?? `${e.gnr}/${e.bnr}${e.festenr ? `/${e.festenr}` : ''}`}
+        </li>
+      ))}
+      {eiendommer.length > maksPåKortet && <li>og {eiendommer.length - maksPåKortet} til</li>}
+    </ul>
+  )
+}
 
 export function ProsjektListPage() {
   const prosjekter = useQuery({ queryKey: ['prosjekter'], queryFn: hentProsjekter })
@@ -33,9 +49,10 @@ export function ProsjektListPage() {
                     <CardTitle className="break-words">
                       <h3>{prosjekt.navn}</h3>
                     </CardTitle>
-                    {prosjekt.kommunenummer && <CardDescription>Kommune {prosjekt.kommunenummer}</CardDescription>}
+                    {prosjekt.kommunenummer && <CardDescription>{prosjekt.kommunenavn}</CardDescription>}
                   </CardHeader>
                   <CardContent className="flex flex-1 flex-col justify-between gap-3">
+                    <ProsjektCardEiendommer eiendommer={prosjekt.eiendommer} />
                     {prosjekt.beskrivelse && <p className="line-clamp-3 break-words">{prosjekt.beskrivelse}</p>}
                     <p className="mt-auto text-xs text-muted-foreground">
                       Sist endret {dato.format(new Date(prosjekt.endret))}

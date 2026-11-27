@@ -17,13 +17,16 @@ type Prosjekt = {
   navn: string
   beskrivelse: string | null
   kommunenummer: string | null
+  kommunenavn: string | null
   endret: string
+  eiendommer: never[]
 }
 
 /** Simulert /api/prosjekter som holder prosjektene i minnet. */
 function vis(sti = '/', prosjekter: Prosjekt[] = [], feilVedLagring = false) {
   vi.stubGlobal('fetch', async (url: string, valg: RequestInit = {}) => {
     if (url === '/api/status') return Response.json({ database: true, postgisVersjon: '3.4.2' })
+    if (url === '/api/kommuner' || url.endsWith('/eiendommer')) return Response.json([])
     const id = url.split('/')[3]
     const metode = valg.method ?? 'GET'
     if (metode === 'GET') return Response.json(prosjekter)
@@ -33,7 +36,7 @@ function vis(sti = '/', prosjekter: Prosjekt[] = [], feilVedLagring = false) {
       return new Response(null, { status: 204 })
     }
     const skjema = JSON.parse(valg.body as string)
-    const prosjekt = { id: id ?? '2', kommunenummer: null, endret: '2026-11-27T12:00:00Z', ...skjema }
+    const prosjekt = { id: id ?? '2', kommunenummer: null, kommunenavn: null, eiendommer: [], endret: '2026-11-27T12:00:00Z', ...skjema }
     prosjekter = [prosjekt, ...prosjekter.filter((p) => p.id !== prosjekt.id)]
     return Response.json(prosjekt, { status: id ? 200 : 201 })
   })
@@ -52,7 +55,9 @@ const mur: Prosjekt = {
   navn: 'Mur mot veien',
   beskrivelse: 'Støttemur',
   kommunenummer: '4627',
+  kommunenavn: 'Askøy',
   endret: '2026-11-26T12:00:00Z',
+  eiendommer: [],
 }
 
 const skriv = (felt: string, verdi: string) =>
@@ -66,7 +71,7 @@ test('forsiden viser prosjektene som kort', async () => {
 
   expect(await overskrift('Mur mot veien')).toBeTruthy()
   expect(screen.getByText('Støttemur')).toBeTruthy()
-  expect(screen.getByText('Kommune 4627')).toBeTruthy()
+  expect(screen.getByText('Askøy')).toBeTruthy()
   expect(screen.getByText('Sist endret 26. november 2026')).toBeTruthy()
 })
 
@@ -80,7 +85,7 @@ test('et nytt prosjekt åpnes når det er opprettet', async () => {
 
   expect(await overskrift('Ny mur')).toBeTruthy()
   expect(screen.getByText('Langs eiendomsgrensen')).toBeTruthy()
-  expect(screen.queryByText(/^Kommune/)).toBeNull()
+  expect(screen.queryByText(/kommune \(/)).toBeNull()
 })
 
 test('et kort åpner prosjektet, og man kan gå tilbake til forsiden', async () => {
