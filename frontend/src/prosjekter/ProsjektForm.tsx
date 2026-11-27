@@ -1,4 +1,4 @@
-import { useId, useState, type ReactNode } from 'react'
+import { useId, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
@@ -10,12 +10,11 @@ type Props = {
   knapp: string
   lagrer: boolean
   feil: Error | null
-  children?: ReactNode
   onLagre: (skjema: ProsjektSkjema) => void
   onAvbryt?: () => void
 }
 
-export function ProsjektForm({ prosjekt, knapp, lagrer, feil, children, onLagre, onAvbryt }: Props) {
+export function ProsjektForm({ prosjekt, knapp, lagrer, feil, onLagre, onAvbryt }: Props) {
   const id = useId()
   const [navn, setNavn] = useState(prosjekt?.navn ?? '')
   const [beskrivelse, setBeskrivelse] = useState(prosjekt?.beskrivelse ?? '')
@@ -32,7 +31,6 @@ export function ProsjektForm({ prosjekt, knapp, lagrer, feil, children, onLagre,
       <Input id={`${id}navn`} required pattern=".*\S.*" maxLength={200} value={navn} onChange={(e) => setNavn(e.target.value)} />
       <label htmlFor={`${id}beskrivelse`}>Beskrivelse</label>
       <Textarea id={`${id}beskrivelse`} value={beskrivelse} onChange={(e) => setBeskrivelse(e.target.value)} />
-      {children}
       {feil && (
         <p role="alert" className="text-destructive">
           Prosjektet ble ikke lagret{forklaring(feil) && `. ${forklaring(feil)}`}

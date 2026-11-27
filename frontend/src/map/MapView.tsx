@@ -1,14 +1,34 @@
 import { defaults as standardKontroller } from 'ol/control/defaults'
 import { defaults as standardInteraksjoner } from 'ol/interaction/defaults'
 import Map from 'ol/Map'
+import Overlay from 'ol/Overlay'
 import 'ol/ol.css'
 import { useEffect, useRef, useState } from 'react'
 import type { MapContent } from './mapContent'
-import { lagBakgrunnskart, lagKartvisning, lagTeiglag, norge, teigFeatures, utstrekning } from './mapSetup'
+import {
+  kanVelges,
+  lagBakgrunnskart,
+  lagEiendomsgrenser,
+  lagKartvisning,
+  lagTeiglag,
+  norge,
+  teigFeatures,
+  utstrekning,
+} from './mapSetup'
 import { formaterKoordinat } from './coordinate'
 
-export function MapView({ lagrede, forhåndsvisning, utsnitt }: MapContent) {
-  const [lag] = useState(() => ({ lagrede: lagTeiglag('lagrede'), forhåndsvisning: lagTeiglag('forhåndsvisning') }))
+export function MapView({ lagrede, forhåndsvisning, utsnitt, fremhevet, boks, onKlikk, onHover }: MapContent) {
+  const [lag] = useState(() => ({
+    lagrede: lagTeiglag('lagrede'),
+    forhåndsvisning: lagTeiglag('forhåndsvisning'),
+    fremhevet: lagTeiglag('fremhevet'),
+  }))
+  const [velgbart, setVelgbart] = useState(false)
+  // Kartet settes opp én gang, så det leser de gjeldende funksjonene herfra
+  const hendelser = useRef({ onKlikk, onHover })
+  useEffect(() => {
+    hendelser.current = { onKlikk, onHover }
+  }, [onKlikk, onHover])
   const kartet = useRef<Map>(null)
   const element = useRef<HTMLDivElement>(null)
   const [peker, setPeker] = useState<number[] | null>(null)
@@ -16,7 +36,7 @@ export function MapView({ lagrede, forhåndsvisning, utsnitt }: MapContent) {
   useEffect(() => {
     const kart = new Map({
       target: element.current!,
-      layers: [lagBakgrunnskart(), lag.lagrede, lag.forhåndsvisning],
+      layers: [lagBakgrunnskart(), lagEiendomsgrenser(), lag.lagrede, lag.forhåndsvisning, lag.fremhevet],
       view: lagKartvisning(),
       // Må settes selv om det er standardvalg: elementet har tabIndex for piltastene,
       // og da krever Map ellers fokus før musa virker, så første dra blir ignorert.
@@ -31,12 +51,23 @@ export function MapView({ lagrede, forhåndsvisning, utsnitt }: MapContent) {
     // Etter at kartet har fått target, så utsnittet tilpasses kartets størrelse
     kart.getView().fit(norge)
     let piksel: number[] | null = null
+    let under: string | null = null
+    const hold = (id: string | null) => {
+      if (id !== under) hendelser.current.onHover((under = id))
+    }
     kart.on('pointermove', (hendelse) => {
       piksel = hendelse.pixel
       setPeker(hendelse.coordinate)
+      const teig = kart.forEachFeatureAtPixel(hendelse.pixel, (f) => f, { layerFilter: (l) => l === lag.lagrede })
+      hold((teig?.get('eiendom') as string | undefined) ?? null)
+    })
+    kart.getViewport()!.addEventListener('pointerleave', () => hold(null))
+    kart.on('singleclick', (hendelse) => {
+      if (kanVelges(kart.getView().getResolution()!)) hendelser.current.onKlikk(hendelse.coordinate)
     })
     // Zoom og piltaster flytter kartet under en peker som står i ro
     kart.on('moveend', () => {
+      setVelgbart(kanVelges(kart.getView().getResolution()!))
       if (piksel) setPeker((forrige) => forrige && kart.getCoordinateFromPixel(piksel!))
     })
     kartet.current = kart
@@ -46,8 +77,44 @@ export function MapView({ lagrede, forhåndsvisning, utsnitt }: MapContent) {
   useEffect(() => {
     const kilde = lag.lagrede.getSource()!
     kilde.clear()
-    kilde.addFeatures(teigFeatures(lagrede))
+    for (const { id, teiger } of lagrede) {
+      const features = teigFeatures(teiger)
+      features.forEach((f) => f.set('eiendom', id))
+      kilde.addFeatures(features)
+    }
   }, [lag, lagrede])
+
+  useEffect(() => {
+    const kilde = lag.fremhevet.getSource()!
+    kilde.clear()
+    kilde.addFeatures(teigFeatures(lagrede.find((e) => e.id === fremhevet)?.teiger ?? []))
+  }, [lag, lagrede, fremhevet])
+
+  useEffect(() => {
+    if (!boks) return
+    const overlegg = new Overlay({
+      element: boks.element,
+      position: boks.posisjon,
+      positioning: 'bottom-center',
+      offset: [0, -8],
+      autoPan: { animation: { duration: 200 } },
+    })
+    const kart = kartet.current!
+    kart.addOverlay(overlegg)
+    // Boksen fylles etter at den er lagt på kartet, så den panoreres inn når den vokser.
+    // Ikke når den krymper: kartet skal stå stille etter «Legg til».
+    let høyde = 0
+    const størrelse = new ResizeObserver(() => {
+      if (boks.element.offsetHeight <= høyde) return
+      høyde = boks.element.offsetHeight
+      overlegg.panIntoView({ animation: { duration: 200 } })
+    })
+    størrelse.observe(boks.element)
+    return () => {
+      størrelse.disconnect()
+      kart.removeOverlay(overlegg)
+    }
+  }, [boks])
 
   useEffect(() => {
     const kilde = lag.forhåndsvisning.getSource()!
@@ -71,6 +138,11 @@ export function MapView({ lagrede, forhåndsvisning, utsnitt }: MapContent) {
         aria-label="Kart"
         onPointerLeave={() => setPeker(null)}
       />
+      {!velgbart && (
+        <p className="pointer-events-none absolute top-2 left-1/2 -translate-x-1/2 rounded-md border bg-background/90 px-2 py-1 text-xs">
+          Zoom inn for å velge eiendom
+        </p>
+      )}
       <p className="absolute bottom-2 left-2 rounded-md border bg-background/90 px-2 py-1 text-xs whitespace-pre tabular-nums">
         EUREF89 UTM 32{'  '}
         {peker ? formaterKoordinat(peker) : 'Hold pekeren over kartet'}

@@ -34,6 +34,127 @@ public class EiendomTests(TestApp app) : IClassFixture<TestApp>
     }
 
     [Fact]
+    public async Task Gnr_bnr_uten_kommune_søker_i_hele_landet_og_sier_at_uadresserte_mangler()
+    {
+        var svar = await Søk("sok=8%2F900");
+
+        Assert.Equal(
+            ["3201", "4627", "5607"],
+            Treff(svar).Select(t => t.GetProperty("kommunenummer").GetString()).Order());
+        Assert.Contains("4627-8/900", svar.GetProperty("merknad").GetString());
+        var kall = app.Kartverket.Kall.Last(u => u.Query.Contains("gardsnummer=8")).Query;
+        Assert.DoesNotContain("sok=", kall);
+        Assert.DoesNotContain("festenummer", kall);
+    }
+
+    [Theory]
+    [InlineData("sok=3303-7825%2F1")]
+    [InlineData("sok=7825%2F1&kommunenummer=3303")]
+    public async Task Uten_festenummer_vises_grunneiendommen_og_festene(string spørring)
+    {
+        var svar = await Søk(spørring);
+
+        Assert.Equal(["Storgata 1 (1)", "Storgata 3 (0)"], Treff(svar).Select(Kort).Order());
+    }
+
+    [Fact]
+    public async Task Med_festenummer_vises_bare_det_festet()
+    {
+        var svar = await Søk("sok=3303-7825%2F1%2F1");
+
+        Assert.Equal(["Storgata 1 (1)"], Treff(svar).Select(Kort));
+        Assert.Equal(1, svar.GetProperty("antall").GetInt32());
+    }
+
+    [Fact]
+    public async Task En_eiendom_uten_adresse_blir_treff_når_kommunen_er_kjent()
+    {
+        var svar = await Søk("sok=5%2F2&kommunenummer=4627");
+
+        var treff = Assert.Single(Treff(svar));
+        Assert.Equal(JsonValueKind.Null, treff.GetProperty("adressetekst").ValueKind);
+        Assert.Equal(2, treff.GetProperty("bnr").GetInt32());
+        Assert.Equal(JsonValueKind.Null, svar.GetProperty("merknad").ValueKind);
+    }
+
+    [Fact]
+    public async Task En_annen_kommune_enn_prosjektets_gir_ingen_treff_og_en_forklaring()
+    {
+        var svar = await Søk("sok=3303-7825%2F1&kommunenummer=4627");
+
+        Assert.Empty(Treff(svar));
+        Assert.Contains("annen kommune", svar.GetProperty("merknad").GetString());
+    }
+
+    [Fact]
+    public async Task Et_punkt_gir_eiendommene_der()
+    {
+        var svar = await app.CreateClient().GetFromJsonAsync<JsonElement>(
+            "/api/eiendommer/punkt?ost=291062&nord=6704337");
+
+        var eiendom = Assert.Single(svar.EnumerateArray());
+        Assert.Equal("Askøy", eiendom.GetProperty("kommunenavn").GetString());
+        Assert.Equal(900, eiendom.GetProperty("bnr").GetInt32());
+        Assert.Equal("Kleppevegen 100", eiendom.GetProperty("adresser")[0].GetString());
+        Assert.Equal(1, eiendom.GetProperty("teiger").GetArrayLength());
+    }
+
+    [Fact]
+    public async Task Et_punkt_uten_eiendom_gir_tom_liste()
+    {
+        var svar = await app.CreateClient().GetFromJsonAsync<JsonElement>("/api/eiendommer/punkt?ost=1&nord=1");
+
+        Assert.Empty(svar.EnumerateArray());
+    }
+
+    [Fact]
+    public async Task Flere_eiendommer_lagres_ved_opprettelse_med_hvordan_de_kom_inn()
+    {
+        var klient = app.CreateClient();
+        var svar = await klient.PostAsJsonAsync("/api/prosjekter", new
+        {
+            navn = "To eiendommer",
+            eiendommer = new object[]
+            {
+                new { kommunenummer = "4627", gnr = 8, bnr = 900, kilde = "kart" },
+                FireTeiger,
+            },
+        });
+        var id = (await svar.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetString()!;
+
+        using var scope = app.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ByggesokDbContext>();
+        var kilder = await db.Database.SqlQuery<string>(
+            $"""
+             SELECT "Kilde" AS "Value" FROM "ProsjektEiendommer"
+             WHERE "ProsjektId" = {Guid.Parse(id)} ORDER BY "Gnr" DESC
+             """).ToListAsync();
+        Assert.Equal(["kart", "søk"], kilder);
+    }
+
+    [Fact]
+    public async Task Avvises_én_eiendom_opprettes_ikke_prosjektet()
+    {
+        var klient = app.CreateClient();
+        var navn = $"Halvveis {Guid.NewGuid()}";
+
+        var svar = await klient.PostAsJsonAsync(
+            "/api/prosjekter", new { navn, eiendommer = new[] { Adressert, IAnnenKommune } });
+
+        Assert.Equal(HttpStatusCode.Conflict, svar.StatusCode);
+        var alle = await klient.GetFromJsonAsync<JsonElement>("/api/prosjekter");
+        Assert.DoesNotContain(alle.EnumerateArray(), p => p.GetProperty("navn").GetString() == navn);
+    }
+
+    private async Task<JsonElement> Søk(string spørring) =>
+        await app.CreateClient().GetFromJsonAsync<JsonElement>($"/api/eiendommer/adresser?{spørring}");
+
+    private static IEnumerable<JsonElement> Treff(JsonElement svar) => svar.GetProperty("treff").EnumerateArray();
+
+    private static string Kort(JsonElement t) =>
+        $"{t.GetProperty("adressetekst").GetString()} ({t.GetProperty("festenr").GetInt32()})";
+
+    [Fact]
     public async Task En_eiendom_lagres_med_adresser_og_teigkopi_i_25832()
     {
         var klient = app.CreateClient();
@@ -139,7 +260,7 @@ public class EiendomTests(TestApp app) : IClassFixture<TestApp>
         var navn = $"Uten kilde {Guid.NewGuid()}";
 
         var leggTil = await klient.PostAsJsonAsync($"/api/prosjekter/{id}/eiendommer", Adressert);
-        var nytt = await klient.PostAsJsonAsync("/api/prosjekter", new { navn, eiendom = Adressert });
+        var nytt = await klient.PostAsJsonAsync("/api/prosjekter", new { navn, eiendommer = new[] { Adressert } });
 
         Assert.Equal(HttpStatusCode.BadGateway, leggTil.StatusCode);
         Assert.Equal(HttpStatusCode.BadGateway, nytt.StatusCode);
@@ -162,7 +283,7 @@ public class EiendomTests(TestApp app) : IClassFixture<TestApp>
 
     private static async Task<string> Opprett(HttpClient klient, object? eiendom = null)
     {
-        var svar = await klient.PostAsJsonAsync("/api/prosjekter", new { navn = "Eiendomstest", eiendom });
+        var svar = await klient.PostAsJsonAsync("/api/prosjekter", new { navn = "Eiendomstest", eiendommer = eiendom is null ? null : new[] { eiendom } });
         svar.EnsureSuccessStatusCode();
         return (await svar.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetString()!;
     }

@@ -18,12 +18,18 @@ public class FakeKartverket : HttpMessageHandler
         var matrikkel = $"{spørring["kommunenummer"]}-{spørring["gardsnummer"]}-{spørring["bruksnummer"]}";
 
         if (url.AbsolutePath.EndsWith("fylkerkommuner")) return Svar(Fil("kommuner"));
+        if (url.AbsolutePath.EndsWith("punkt/omrader"))
+            return Svar(Fil($"punkt-{spørring["ost"]}-{spørring["nord"]}")
+                        ?? """{"features":[],"type":"FeatureCollection"}""");
         if (url.AbsolutePath.EndsWith("geokoding"))
             return Svar(Fil($"teig-{matrikkel}") ?? """{"features":[],"type":"FeatureCollection"}""");
 
         if (AdresserSvikter) return Task.FromResult(new HttpResponseMessage(HttpStatusCode.ServiceUnavailable));
+        var nøkkel = spørring["sok"] is not null ? "4627-8-900"
+            : spørring["kommunenummer"] is null ? $"alle-{spørring["gardsnummer"]}-{spørring["bruksnummer"]}"
+            : matrikkel;
         return Svar(
-            Fil($"adresser-{(spørring["sok"] is null ? matrikkel : "4627-8-900")}")
+            Fil($"adresser-{nøkkel}")
             ?? """{"metadata":{"totaltAntallTreff":0},"adresser":[]}""");
     }
 

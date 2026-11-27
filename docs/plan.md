@@ -79,7 +79,8 @@ Norsk grensesnitt for store PC-skjermer.
 | Adressesøk | `ws.geonorge.no/adresser/v1` | Svarer for hele landet |
 | Teiggrenser | `api.kartverket.no/eiendom/v1` | Område og nøyaktighetsklasse per teig, svarer for 4627 |
 | Kommuneliste | `ws.geonorge.no/kommuneinfo/v1` | Svarer med listen over kommuner |
-| Eiendom fra klikk og tegning | `eiendom/v1/punkt/omrader` | Brukt i gammel demo |
+| Eiendom fra klikk og tegning | `eiendom/v1/punkt/omrader` | I bruk for klikk |
+| Eiendomsgrenser i kartet | Kartverket WMS Matrikkelkart | I bruk |
 | Reguleringsplan og kommuneplan | DiBK NAP WMS | Brukt i gammel demo, ikke sjekket for Askøy |
 ### Trinn
 
@@ -90,8 +91,8 @@ Hvert trinn avsluttes med noe du kan prøve, og testene skal være grønne.
 | 1 | **Grunnmur**: prosjektstruktur, PostGIS (`sudo apt install postgresql-16-postgis-3`), databaser for utvikling og test, hemmeligheter utenfor git | Frontend henter svar fra backend, og backend bekrefter PostGIS |
 | 2 | **Kart**: tre kolonner, Kartverkets kart i 25832 over hele Norge, zoom og panorering | Du kan navigere i kartet og se koordinater |
 | 3 | **Prosjekter**: forside med prosjektkort, opprette, åpne, endre navn, slette | Et prosjekt overlever omstart |
-| 4 | **Eiendomssøk**: adresse og gnr/bnr, treffliste, zoom, teiggrense, eiendomsinfo, legg til i prosjekt | En ekte eiendom på Askøy ligger lagret med teigkopi |
-| 5 | **Eiendom fra kart**: klikk på teig, flere eiendommer, oppdater teigkopi | Prosjektet har flere eiendommer valgt fra kartet |
+| 4 | **Eiendomssøk**: adresse og gnr/bnr i ett felt, treffliste, zoom, teiggrense, eiendomsinfo, legg til i prosjekt | En ekte eiendom på Askøy ligger lagret med teigkopi |
+| 5 | **Oppdater teigkopi** (klikk på eiendom i kartet ble tatt sammen med søkeendringen) | En lagret teigkopi kan hentes på nytt |
 | 6 | **Tegning**: punkt, linje, polygon, navn, tiltakstype mur, lagring med varsel om ulagrede endringer | Tegningen åpnes igjen med identiske koordinater (testet) |
 | 7 | **Redigering**: endre punkter, flytte, slette, angre og gjør om | Angre virker for alle endringer siden prosjektet ble åpnet |
 | 8 | **Mål og egenskaper**: beregnet lengde og areal, oppgitte mål, murfelter, geometrivisning, måleverktøy | Beregnede og oppgitte verdier kan ikke forveksles |
@@ -104,17 +105,20 @@ Hvert trinn avsluttes med noe du kan prøve, og testene skal være grønne.
 - Søket dekker hele landet. Adressefeltet kommer på siden for nytt prosjekt og på prosjektsiden.
 - Den første eiendommen setter prosjektets kommunenummer. Eiendommer fra andre kommuner avvises.
 - Eiendomsinfo er gnr, bnr, eventuelt festenr, adresser og kildens nøyaktighetsopplysninger. Seksjonsnummer utelates i trinn 4.
-- To adskilte søk: adresse (fritekst) og matrikkel (kommune, gnr, bnr, festenr).
+- Ett søkefelt for adresse og matrikkelnummer. Ingen kommunevelger eller egne felter for gnr, bnr og festenr.
 - Adressesøket begrenses til prosjektets kommune når den er satt. De 20 første treffene vises, med totalt antall.
 - Matrikkeloppslaget filtreres på nøyaktig festenummer.
 - Alle adressene til en eiendom lagres.
-- En valgt eiendom på siden for nytt prosjekt legges til når prosjektet opprettes. Valget vises og kan fjernes først.
+- Siden for nytt prosjekt samler en liste over eiendommer, med «Fjern» på hver. Bare listen følger med når prosjektet opprettes. Den første setter kommunen. Avvises én, opprettes ingenting.
 - Når den siste eiendommen fjernes, mister prosjektet kommunen.
 - Kildens nøyaktighetsklasse vises ordrett, uten tolkning, med merknad om at grensene kan være upresise og ikke er juridisk dokumentert. «Flere matrikkelenheter» og «uregistrert jordsameie» gir varsel.
 - En eiendom uten teig avvises med «Fant ingen teiggrense».
-- Matrikkelsøket har en kommunevelger (navn, nummer, fylke), fylt ut fra prosjektet eller sist valgte adresse. Den er låst når prosjektet har kommune.
+- Matrikkelnummer skrives `8/900`, `8/900/1` eller `4627-8/900`. Kommunenavn tolkes ikke. Uten festenummer vises grunneiendommen og festene.
+- Med kjent kommune (fra prosjektet eller skrevet foran) vises også eiendommer uten adresse. Ellers vises bare adresserte, med en forklaring.
 - Adressesøket gir forslag fra tre tegn, etter en kort pause. Det siste ordet regnes som påbegynt (`*`). Forslagslisten er trefflisten, uten søkeknapp. Kartet flytter seg først når man velger, med mus eller piltaster og Enter.
-- Matrikkelsøket kjøres med Enter eller «Søk».
+- Hver rad i trefflisten har «Legg til». Etter tillegg tømmes søkefeltet. Søketreffene tegnes ikke på kartet før man velger ett.
+- Fra omtrent målestokk 1:5000 vises eiendomsgrensene, og et klikk i kartet åpner en boks med eiendommene i punktet og «Legg til». Kartet blir stående etter tillegg derfra.
+- Hover fremhever eiendommer som er lagt til, begge veier mellom listen og kartet.
 - Backend gjør alle kall mot Kartverket og henter selv teigene når en eiendom legges til.
 - Valg av et treff zoomer til eiendommen, forhåndsviser alle teigene og viser eiendomsinfo med «Legg til i prosjekt». Ingenting lagres før man trykker.
 - Et åpnet prosjekt zoomer til sine eiendommer og tegner dem med en annen stil enn forhåndsvisningen. Klikk i listen zoomer og viser info med hentedato.

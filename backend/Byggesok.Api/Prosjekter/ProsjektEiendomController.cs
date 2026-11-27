@@ -1,5 +1,4 @@
 using Byggesok.Api.Database;
-using Byggesok.Api.Eiendom;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
@@ -24,11 +23,11 @@ public class ProsjektEiendomController(ByggesokDbContext db, ProsjektEiendomServ
     }
 
     [HttpPost]
-    public async Task<ActionResult<LagretEiendomSvar>> LeggTil(Guid prosjektId, Matrikkel matrikkel, CancellationToken ct)
+    public async Task<ActionResult<LagretEiendomSvar>> LeggTil(Guid prosjektId, NyEiendom ny, CancellationToken ct)
     {
         if (await Hent(prosjektId, ct) is not { } prosjekt) return NotFound();
 
-        var (eiendom, avslag) = await tjeneste.LeggTil(prosjekt, matrikkel, ct);
+        var (eiendom, avslag) = await tjeneste.LeggTil(prosjekt, ny, ct);
         if (avslag is not null) return Problem(statusCode: avslag.Status, title: avslag.Melding);
 
         await db.SaveChangesAsync(ct);

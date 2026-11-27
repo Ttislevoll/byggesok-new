@@ -12,10 +12,13 @@ export type Teig = {
 
 export type Eiendom = Matrikkel & { adresser: string[]; teiger: Teig[] }
 export type Oppslag = Eiendom & { kommunenavn: string }
+/** Hvordan en eiendom ble valgt */
+export type NyEiendom = Matrikkel & { kilde: 'søk' | 'kart' }
 export type LagretEiendom = Eiendom & { id: string; hentet: string }
 
-export type Adressetreff = Matrikkel & { adressetekst: string; postnummer: string | null; poststed: string | null }
-export type Søkesvar = { antall: number; treff: Adressetreff[] }
+/** adressetekst er null for en eiendom uten adresse */
+export type Adressetreff = Matrikkel & { adressetekst: string | null; postnummer: string | null; poststed: string | null }
+export type Søkesvar = { antall: number; treff: Adressetreff[]; merknad: string | null }
 
 export type Kommune = { kommunenummer: string; kommunenavn: string; fylkesnavn: string }
 
@@ -33,13 +36,17 @@ export const søkAdresser = async (sok: string, kommunenummer: string | null): P
 export const hentOppslag = async (m: Matrikkel): Promise<Oppslag> =>
   (await kall(`/api/eiendommer/${m.kommunenummer}/${m.gnr}/${m.bnr}/${m.festenr}`)).json()
 
+/** Koordinaten er i EPSG:25832 */
+export const hentPunkt = async ([ost, nord]: number[]): Promise<Oppslag[]> =>
+  (await kall(`/api/eiendommer/punkt?ost=${ost}&nord=${nord}`)).json()
+
 export const hentKommuner = async (): Promise<Kommune[]> => (await kall('/api/kommuner')).json()
 
 export const hentEiendommer = async (prosjektId: string): Promise<LagretEiendom[]> =>
   (await kall(`/api/prosjekter/${prosjektId}/eiendommer`)).json()
 
-export const leggTilEiendom = async (prosjektId: string, matrikkel: Matrikkel): Promise<LagretEiendom> =>
-  (await kall(`/api/prosjekter/${prosjektId}/eiendommer`, 'POST', matrikkel)).json()
+export const leggTilEiendom = async (prosjektId: string, ny: NyEiendom): Promise<LagretEiendom> =>
+  (await kall(`/api/prosjekter/${prosjektId}/eiendommer`, 'POST', ny)).json()
 
 export const fjernEiendom = async (prosjektId: string, id: string) => {
   await kall(`/api/prosjekter/${prosjektId}/eiendommer/${id}`, 'DELETE')

@@ -14,6 +14,7 @@ builder.Services.AddDbContext<ByggesokDbContext>(options =>
 builder.Services.AddControllers();
 builder.Services.AddMapServices();
 builder.Services.AddScoped<EiendomLookup>();
+builder.Services.AddScoped<EiendomSearch>();
 builder.Services.AddScoped<ProsjektEiendomService>();
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<SourceUnavailableHandler>();

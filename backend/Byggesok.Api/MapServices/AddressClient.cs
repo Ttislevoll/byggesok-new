@@ -24,9 +24,19 @@ public class AddressClient(HttpClient klient)
         return new Adressetreff(svar.Metadata.TotaltAntallTreff, svar.Adresser);
     }
 
-    /// <summary>Alle adressene til en matrikkelenhet.</summary>
-    public async Task<IReadOnlyList<string>> ForEiendom(
-        string kommunenummer, int gnr, int bnr, int festenr, CancellationToken ct)
+    /// <summary>Adresser på et gnr/bnr i hele landet.</summary>
+    public async Task<Adressetreff> ForMatrikkel(int gnr, int bnr, int? festenr, int antall, CancellationToken ct)
+    {
+        var url = $"sok?gardsnummer={gnr}&bruksnummer={bnr}&treffPerSide={antall}";
+        if (festenr is not null) url += $"&festenummer={festenr}";
+
+        var svar = await klient.Hent<Svar>(url, ct);
+        return new Adressetreff(svar.Metadata.TotaltAntallTreff, svar.Adresser);
+    }
+
+    /// <summary>Alle adresser på et bruk i en kommune, festegrunnenes medregnet.</summary>
+    public async Task<IReadOnlyList<Adresse>> AlleForBruk(
+        string kommunenummer, int gnr, int bnr, CancellationToken ct)
     {
         const int sidestørrelse = 1000;
         var adresser = new List<Adresse>();
@@ -39,12 +49,18 @@ public class AddressClient(HttpClient klient)
             if (svar.Adresser.Count < sidestørrelse) break;
         }
 
-        // Filtreres her: uten dette kommer festegrunnenes adresser med
-        return adresser
-            .Where(a => a.Gardsnummer == gnr && a.Bruksnummer == bnr && a.Festenummer == festenr)
+        // Filtreres her også, så bare dette bruket er med
+        return adresser.Where(a => a.Gardsnummer == gnr && a.Bruksnummer == bnr).ToList();
+    }
+
+    /// <summary>Alle adressene til en matrikkelenhet.</summary>
+    public async Task<IReadOnlyList<string>> ForEiendom(
+        string kommunenummer, int gnr, int bnr, int festenr, CancellationToken ct) =>
+        // Uten filteret kommer festegrunnenes adresser med
+        (await AlleForBruk(kommunenummer, gnr, bnr, ct))
+            .Where(a => a.Festenummer == festenr)
             .Select(a => a.Adressetekst)
             .Distinct()
             .Order(StringComparer.Create(new System.Globalization.CultureInfo("nb-NO"), System.Globalization.CompareOptions.NumericOrdering))
             .ToList();
-    }
 }

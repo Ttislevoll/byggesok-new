@@ -1,34 +1,34 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { useMemo, useState } from 'react'
+import { useIsMutating, useMutation, useQueryClient } from '@tanstack/react-query'
+import { useState } from 'react'
 import { useNavigate } from 'react-router'
 import { Button } from '@/components/ui/button'
-import { matrikkeltekst, type Matrikkel } from '@/eiendom/api'
-import { EiendomInfo } from '@/eiendom/EiendomInfo'
-import { EiendomSearch } from '@/eiendom/EiendomSearch'
-import { OppslagStatus } from '@/eiendom/OppslagStatus'
-import { useOppslag } from '@/eiendom/queries'
-import { useMapContent } from '@/map/mapContent'
+import { matrikkeltekst, type NyEiendom, type Oppslag } from '@/eiendom/api'
+import { EiendomPanel, type TillagtEiendom } from '@/eiendom/EiendomPanel'
+import { oppslagsvalg, tilleggsnøkkel } from '@/eiendom/queries'
 import { opprettProsjekt } from './api'
 import { ProsjektForm } from './ProsjektForm'
 
-const ingenTeiger: never[] = []
+type Valgt = TillagtEiendom & Oppslag & NyEiendom
 
 export function NewProsjektPage() {
   const klient = useQueryClient()
   const naviger = useNavigate()
-  const [valgt, setValgt] = useState<Matrikkel | null>(null)
-  const oppslag = useOppslag(valgt)
-  const funnet = valgt ? oppslag.data : undefined
-
-  // Ny liste for hvert valg, så kartet flytter seg også når samme treff velges igjen
-  const teiger = funnet?.teiger
-  const utsnitt = useMemo(() => (valgt && teiger ? [...teiger] : null), [valgt, teiger])
-  useMapContent(ingenTeiger, teiger ?? ingenTeiger, utsnitt)
+  const [valgte, setValgte] = useState<Valgt[]>([])
+  const leggerTil = useIsMutating({ mutationKey: tilleggsnøkkel }) > 0
 
   const opprettelse = useMutation({
     mutationFn: opprettProsjekt,
     onSuccess: () => klient.invalidateQueries({ queryKey: ['prosjekter'] }),
   })
+
+  // Ingenting lagres før prosjektet opprettes. Oppslaget gir teigene til kartet.
+  async function leggTil(ny: NyEiendom) {
+    const oppslag = await klient.fetchQuery(oppslagsvalg(ny))
+    const id = matrikkeltekst(ny)
+    opprettelse.reset()
+    setValgte((forrige) => (forrige.some((e) => e.id === id) ? forrige : [...forrige, { ...oppslag, ...ny, id }]))
+    return oppslag
+  }
 
   return (
     <>
@@ -36,43 +36,47 @@ export function NewProsjektPage() {
         <h2 className="mb-2 font-semibold">Nytt prosjekt</h2>
         <ProsjektForm
           knapp="Opprett prosjekt"
-          lagrer={opprettelse.isPending || oppslag.isFetching}
+          lagrer={opprettelse.isPending || leggerTil}
           feil={opprettelse.error}
           // Til mutate, ikke useMutation: har brukeren gått videre, skal de ikke flyttes
           onLagre={(skjema) =>
             opprettelse.mutate(
-              { ...skjema, eiendom: funnet ? valgt! : undefined },
+              {
+                ...skjema,
+                eiendommer: valgte.map(({ kommunenummer, gnr, bnr, festenr, kilde }) => ({
+                  kommunenummer,
+                  gnr,
+                  bnr,
+                  festenr,
+                  kilde,
+                })),
+              },
               { onSuccess: (prosjekt) => naviger(`/prosjekter/${prosjekt.id}`) },
             )
           }
-        >
-          {funnet && (
-            <p className="flex items-center justify-between gap-2">
-              <span>Legges til: {matrikkeltekst(funnet)}</span>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => {
-                  opprettelse.reset()
-                  setValgt(null)
-                }}
-              >
-                Fjern valget
-              </Button>
-            </p>
-          )}
-        </ProsjektForm>
+        />
       </section>
-      <EiendomSearch
-        kommunenummer={null}
-        onVelg={(matrikkel) => {
-          opprettelse.reset()
-          setValgt(matrikkel)
-        }}
+      <EiendomPanel
+        eiendommer={valgte}
+        lastet
+        kommunenummer={valgte[0]?.kommunenummer ?? null}
+        kommunenavn={valgte[0]?.kommunenavn ?? null}
+        leggTil={leggTil}
+        radhandling={(eiendom) => (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            aria-label={`Fjern ${eiendom.id}`}
+            onClick={() => {
+              opprettelse.reset()
+              setValgte((forrige) => forrige.filter((e) => e.id !== eiendom.id))
+            }}
+          >
+            Fjern
+          </Button>
+        )}
       />
-      <OppslagStatus henter={oppslag.isFetching} feil={oppslag.error} />
-      {funnet && <EiendomInfo eiendom={funnet} kommunenavn={funnet.kommunenavn} />}
     </>
   )
 }

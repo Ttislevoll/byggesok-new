@@ -8,7 +8,8 @@ namespace Byggesok.Api.Prosjekter;
 
 public record ProsjektSkjema([Required, MaxLength(200)] string Navn, string? Beskrivelse);
 
-public record NyttProsjekt([Required, MaxLength(200)] string Navn, string? Beskrivelse, Matrikkel? Eiendom);
+public record NyttProsjekt(
+    [Required, MaxLength(200)] string Navn, string? Beskrivelse, IReadOnlyList<NyEiendom>? Eiendommer);
 
 [ApiController]
 [Route("api/prosjekter")]
@@ -39,10 +40,10 @@ public class ProsjektController(ByggesokDbContext db, ProsjektEiendomService eie
             Opprettet = nå,
             Endret = nå,
         };
-        if (skjema.Eiendom is not null)
+        foreach (var ny in skjema.Eiendommer ?? [])
         {
-            // Svikter dette, opprettes heller ikke prosjektet
-            var (_, avslag) = await eiendommer.LeggTil(prosjekt, skjema.Eiendom, ct);
+            // Svikter én, opprettes heller ikke prosjektet
+            var (_, avslag) = await eiendommer.LeggTil(prosjekt, ny, ct);
             if (avslag is not null) return Problem(statusCode: avslag.Status, title: avslag.Melding);
         }
         db.Prosjekter.Add(prosjekt);

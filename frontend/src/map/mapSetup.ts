@@ -1,9 +1,11 @@
 import { boundingExtent } from 'ol/extent'
 import Feature from 'ol/Feature'
 import Polygon from 'ol/geom/Polygon'
+import ImageLayer from 'ol/layer/Image'
 import TileLayer from 'ol/layer/Tile'
 import VectorLayer from 'ol/layer/Vector'
 import Projection from 'ol/proj/Projection'
+import ImageWMS from 'ol/source/ImageWMS'
 import VectorSource from 'ol/source/Vector'
 import WMTS from 'ol/source/WMTS'
 import Fill from 'ol/style/Fill'
@@ -41,6 +43,23 @@ export function lagBakgrunnskart() {
   })
 }
 
+/** Omtrent målestokk 1:5000 (0,28 mm per piksel). Herfra og nærmere kan eiendommer velges. */
+const grenseoppløsning = 5000 * 0.00028
+
+export const kanVelges = (oppløsning: number) => oppløsning < grenseoppløsning
+
+/** Eiendomsgrensene fra matrikkelen, bare når kartet er nært nok til å velge. */
+export function lagEiendomsgrenser() {
+  return new ImageLayer({
+    maxResolution: grenseoppløsning,
+    source: new ImageWMS({
+      url: 'https://wms.geonorge.no/skwms1/wms.matrikkelkart',
+      params: { LAYERS: 'eiendomsgrense' },
+      projection: utm32,
+    }),
+  })
+}
+
 /** Fastlands-Norge i EPSG:25832: [vest, sør, øst, nord] */
 export const norge = [250000, 6420000, 1320000, 7980000]
 
@@ -57,16 +76,19 @@ export function lagKartvisning() {
   })
 }
 
-/** Lagrede teiger har heltrukket strek, forhåndsvisningen stiplet. */
-export function lagTeiglag(type: 'lagrede' | 'forhåndsvisning') {
-  const [farge, fyll, strek] =
-    type === 'lagrede'
-      ? ['#1d4ed8', 'rgba(29, 78, 216, 0.15)', undefined]
-      : ['#c2410c', 'rgba(194, 65, 12, 0.1)', [8, 6]]
+const teigstiler = {
+  lagrede: { farge: '#1d4ed8', fyll: 'rgba(29, 78, 216, 0.15)', bredde: 2.5, strek: undefined },
+  forhåndsvisning: { farge: '#c2410c', fyll: 'rgba(194, 65, 12, 0.1)', bredde: 2.5, strek: [8, 6] },
+  fremhevet: { farge: '#1d4ed8', fyll: 'rgba(29, 78, 216, 0.35)', bredde: 5, strek: undefined },
+}
+
+/** Lagrede teiger har heltrukket strek, forhåndsvisningen stiplet, fremhevede tykk. */
+export function lagTeiglag(type: keyof typeof teigstiler) {
+  const { farge, fyll, bredde, strek } = teigstiler[type]
   return new VectorLayer({
     source: new VectorSource(),
     style: new Style({
-      stroke: new Stroke({ color: farge, width: 2.5, lineDash: strek }),
+      stroke: new Stroke({ color: farge, width: bredde, lineDash: strek }),
       fill: new Fill({ color: fyll }),
     }),
   })

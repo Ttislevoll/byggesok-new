@@ -1,15 +1,29 @@
+using System.ComponentModel.DataAnnotations;
 using Byggesok.Api.Eiendom;
 
 namespace Byggesok.Api.Prosjekter;
 
 public record Avslag(int Status, string Melding);
 
+/// <summary>En eiendom som skal inn i et prosjekt.</summary>
+/// <param name="Kilde">Hvordan den ble valgt.</param>
+public record NyEiendom(
+    [Required, RegularExpression(@"\d{4}")] string Kommunenummer,
+    [Range(1, int.MaxValue)] int Gnr,
+    [Range(1, int.MaxValue)] int Bnr,
+    [Range(0, int.MaxValue)] int Festenr = 0,
+    [AllowedValues("søk", "kart")] string Kilde = "søk")
+{
+    public Matrikkel Matrikkel() => new(Kommunenummer, Gnr, Bnr, Festenr);
+}
+
 /// <summary>Reglene for å legge en eiendom til et prosjekt. Lagrer ikke selv.</summary>
 public class ProsjektEiendomService(EiendomLookup oppslag)
 {
     public async Task<(ProsjektEiendom? Eiendom, Avslag? Avslag)> LeggTil(
-        Prosjekt prosjekt, Matrikkel m, CancellationToken ct)
+        Prosjekt prosjekt, NyEiendom ny, CancellationToken ct)
     {
+        var m = ny.Matrikkel();
         if (prosjekt.Kommunenummer is not null && prosjekt.Kommunenummer != m.Kommunenummer)
             return (null, new(StatusCodes.Status409Conflict, "Eiendommen ligger i en annen kommune enn prosjektet"));
 
@@ -28,7 +42,7 @@ public class ProsjektEiendomService(EiendomLookup oppslag)
             Bnr = m.Bnr,
             Festenr = m.Festenr,
             Adresser = [.. funnet.Adresser],
-            Kilde = "søk",
+            Kilde = ny.Kilde,
             LagtTil = nå,
             Teiger = funnet.Teiger
                 .Select(t => new Teigkopi

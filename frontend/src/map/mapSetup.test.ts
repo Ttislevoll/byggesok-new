@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { lagBakgrunnskart, lagKartvisning, norge, teigFeatures, utstrekning } from './mapSetup'
+import { kanVelges, lagBakgrunnskart, lagKartvisning, norge, teigFeatures, utstrekning } from './mapSetup'
 
 // Forventede verdier er regnet ut for hånd fra Kartverkets WMTSCapabilities for utm32n:
 // øvre venstre hjørne (-2000000, 9045984), og flisbredde 1354 m på nivå 12.
@@ -40,4 +40,10 @@ test('teiger tegnes med uendrede koordinater, og utsnittet dekker alle', () => {
 
   expect(teigFeatures([teig(a)])[0].getGeometry()!.getCoordinates()).toEqual([a])
   expect(utstrekning([teig(a), teig(b)])).toEqual([291061.8, 6704319.66, 292010, 6705010])
+})
+
+// 1:5000 er 1,4 m per piksel ved 0,28 mm per piksel
+test('eiendommer kan velges fra omtrent målestokk 1:5000', () => {
+  expect(kanVelges(1.32)).toBe(true)
+  expect(kanVelges(2.64)).toBe(false)
 })
