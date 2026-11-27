@@ -145,6 +145,22 @@ Hvert trinn avsluttes med noe du kan prøve, og testene skal være grønne.
 - Et åpnet prosjekt zoomer til eiendommene og tiltaksdelene.
 - Endring av geometri og angre kommer i trinn 7, merknad og murfelter i trinn 8, forslagsliste over berørte eiendommer i trinn 9.
 
+### Avklaringer for trinn 7
+
+- Angre og gjør om gjelder bare tiltaksdelene: ny tegning, endret geometri, endret navn eller beskrivelse, og sletting. Eiendommer og prosjektinfo er ikke med, og sletting av prosjektet kan ikke angres.
+- Hver ferdig endring (et punkt dratt og sluppet, en flytting) lagres med en gang. Dialogen ved ny tegning og «Lagre» for navn og beskrivelse beholdes, og hvert trykk på «Lagre» er ett angresteg.
+- Geometri redigeres bare i en egen modus på valgt tiltaksdel: «Endre punkter» eller «Flytt». Begge avsluttes med «Ferdig» eller Esc, og endringene beholdes. Esc midt i et drag avbryter bare draget.
+- «Endre punkter»: dra et punkt for å flytte det, dra på en kant for å sette inn et nytt. Klikk på et punkt merker det, og Delete fjerner det. En linje beholder minst to punkter og en flate minst tre.
+- «Flytt»: dra i formen for å flytte hele tiltaksdelen. Et punkt har bare «Flytt», og kan feste seg. En linje eller flate flyttes uten å feste seg.
+- Redigering for hånd krever omtrent målestokk 1:5000. Pekeren fester seg bare til andre tiltaksdeler. En endring som får kantene i en flate til å krysse, avvises med melding, og punktet går tilbake.
+- Under redigering gjør klikk utenfor tiltaksdelen ingenting. Å velge en annen tiltaksdel i listen avslutter modusen.
+- Sletting av en tiltaksdel krever ingen bekreftelse. Sletting av prosjekt og fjerning av eiendom beholder den.
+- Angre og gjør om har knapper på kartet, og Ctrl+Z, Ctrl+Y og Ctrl+Shift+Z. I et tekstfelt gjelder tastene teksten. Under en ny tegning fjerner Ctrl+Z siste punkt.
+- Angre virker i alle målestokker. Den berørte tiltaksdelen blir valgt, og kartet flyttes dit bare hvis den ligger utenfor utsnittet, uten å endre målestokk.
+- En ny endring etter angre tømmer «gjør om». En slettet tiltaksdel som angres tilbake, får samme plass i listen.
+- Feiler lagringen, viser kartet det som faktisk er lagret, med en feilmelding, og historikken står uendret.
+- Historikken forsvinner ved omlasting, lukking av fanen og når man går til forsiden. Det varsles ikke, siden alt allerede er lagret.
+
 ### Forslag som ikke er diskutert
 
 Si fra hvis noe av dette er feil.

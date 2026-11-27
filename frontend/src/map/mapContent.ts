@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, type Dispatch, type SetStateAction } from 'react'
-import type { Geometri, Geometritype } from '@/drawing/api'
+import type { Geometri, Geometritype, Redigering } from '@/drawing/api'
 import type { Teig } from '@/eiendom/api'
 import type { MapTiltaksdel } from './drawingSetup'
 
@@ -25,7 +25,16 @@ export type MapContent = {
   valgtTiltaksdel: string | null
   /** Det som tegnes nå */
   verktøy: Geometritype | null
-  tegnefeil: string | null
+  /** Hvorfor en tegning eller endring ikke ble tatt med */
+  kartmelding: string | null
+  /** Hvordan den valgte tiltaksdelen kan endres akkurat nå */
+  redigering: Redigering | null
+  onRedigert: (geometri: Geometri) => void
+  onFerdig: () => void
+  onAngre: (() => void) | null
+  onGjørOm: (() => void) | null
+  /** Vises hvis den er utenfor utsnittet, hver gang objektet byttes ut */
+  senterPå: Geometri | null
   /** Uten den vises ingen verktøylinje */
   onVerktøy: ((verktøy: Geometritype | null) => void) | null
   onPåbegynt: (påbegynt: boolean) => void
@@ -45,7 +54,13 @@ export const ingenting: MapContent = {
   tiltaksdeler: [],
   valgtTiltaksdel: null,
   verktøy: null,
-  tegnefeil: null,
+  kartmelding: null,
+  redigering: null,
+  onRedigert: () => {},
+  onFerdig: () => {},
+  onAngre: null,
+  onGjørOm: null,
+  senterPå: null,
   onVerktøy: null,
   onPåbegynt: () => {},
   onTegnet: () => {},

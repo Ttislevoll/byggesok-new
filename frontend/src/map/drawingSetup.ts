@@ -1,4 +1,5 @@
 import { never, noModifierKeys } from 'ol/events/condition'
+import { boundingExtent, getCenter } from 'ol/extent'
 import Feature from 'ol/Feature'
 import type Geometry from 'ol/geom/Geometry'
 import LineString from 'ol/geom/LineString'
@@ -14,13 +15,15 @@ import Fill from 'ol/style/Fill'
 import Stroke from 'ol/style/Stroke'
 import Style from 'ol/style/Style'
 import type { Geometri, Geometritype } from '@/drawing/api'
+import { punkterI } from '@/drawing/geometry'
+import { erKommando, iFeltEllerDialog } from '@/lib/keyboard'
 import { kanVelges } from './mapSetup'
 
 export type MapTiltaksdel = { id: string; geometri: Geometri }
 
 const olTyper = { punkt: 'Point', linje: 'LineString', flate: 'Polygon' } as const
 
-function olGeometri({ type, koordinater }: Geometri): Geometry {
+export function olGeometri({ type, koordinater }: Geometri): Geometry {
   if (type === 'punkt') return new Point(koordinater)
   if (type === 'linje') return new LineString(koordinater)
   return new Polygon(koordinater)
@@ -34,6 +37,13 @@ export function geometriFra(geometri: Geometry): Geometri {
   if (geometri instanceof Point) return { type: 'punkt', koordinater: geometri.getCoordinates() }
   if (geometri instanceof LineString) return { type: 'linje', koordinater: geometri.getCoordinates() }
   return { type: 'flate', koordinater: (geometri as Polygon).getCoordinates() }
+}
+
+/** Hvor kartet må flyttes for å vise geometrien, null når den alt er synlig. */
+export function nyttSenter(utsnitt: number[], geometri: Geometri) {
+  // Selve geometrien, ikke bare omrisset rundt den
+  if (olGeometri(geometri).intersectsExtent(utsnitt)) return null
+  return getCenter(boundingExtent(punkterI(geometri)))
 }
 
 const tiltaksdelstil = (bredde: number, radius: number) => {
@@ -65,7 +75,7 @@ type Hendelser = {
 
 /**
  * Tegning av én geometri. Pekeren fester seg bare til tiltaksdelene i `kilde`.
- * Esc avbryter, Backspace fjerner siste punkt. Returnerer en funksjon som rydder opp.
+ * Esc avbryter, Backspace og Ctrl+Z fjerner siste punkt. Returnerer en funksjon som rydder opp.
  */
 export function startTegning(kart: Map, kilde: VectorSource, type: Geometritype, hendelser: Hendelser) {
   let påbegynt = false
@@ -92,11 +102,11 @@ export function startTegning(kart: Map, kilde: VectorSource, type: Geometritype,
 
   const tast = (hendelse: KeyboardEvent) => {
     // I en dialog gjelder tastene dialogen: Esc i varselet skal ikke avbryte tegningen
-    if ((hendelse.target as HTMLElement).closest?.('input, textarea, select, [role=dialog]')) return
+    if (iFeltEllerDialog(hendelse)) return
     if (hendelse.key === 'Escape') {
       tegning.abortDrawing()
       hendelser.onAvbrutt()
-    } else if (hendelse.key === 'Backspace' && påbegynt) {
+    } else if (påbegynt && (hendelse.key === 'Backspace' || (erKommando(hendelse, 'z') && !hendelse.shiftKey))) {
       hendelse.preventDefault()
       tegning.removeLastPoint()
     }

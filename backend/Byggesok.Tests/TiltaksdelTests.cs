@@ -89,6 +89,52 @@ public class TiltaksdelTests(TestApp app) : IClassFixture<TestApp>
     }
 
     [Fact]
+    public async Task Geometrien_kan_endres_men_ikke_til_en_ugyldig()
+    {
+        var klient = app.CreateClient();
+        var url = await NyttProsjekt(klient);
+        var id = await Id(await Lagre(klient, url, Linje));
+        Task<HttpResponseMessage> Endre(string geometri) => klient.PutAsJsonAsync(
+            $"{url}/{id}", new { navn = "Mur 1", geometri = JsonDocument.Parse(geometri).RootElement });
+
+        Assert.Equal(HttpStatusCode.OK, (await Endre(Flate)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await Endre("""{"type":"linje","koordinater":[[0,0]]}""")).StatusCode);
+
+        var del = (await klient.GetFromJsonAsync<JsonElement>(url))[0];
+        var lagret = del.GetProperty("geometri");
+        Assert.Equal("flate", lagret.GetProperty("type").GetString());
+        Assert.Equal(
+            Tall(JsonDocument.Parse(Flate).RootElement.GetProperty("koordinater")),
+            Tall(lagret.GetProperty("koordinater")));
+    }
+
+    [Fact]
+    public async Task En_slettet_tiltaksdel_kan_gjenopprettes_på_samme_plass()
+    {
+        var klient = app.CreateClient();
+        var url = await NyttProsjekt(klient);
+        var første = await (await Lagre(klient, url, Linje)).Content.ReadFromJsonAsync<JsonElement>();
+        await Lagre(klient, url, Punkt, "Mur 2");
+        var id = første.GetProperty("id").GetString();
+        await klient.DeleteAsync($"{url}/{id}");
+        object gjenopprettet = new
+        {
+            id,
+            opprettet = første.GetProperty("opprettet").GetString(),
+            navn = "Mur 1",
+            tiltakstype = "mur",
+            geometri = JsonDocument.Parse(Linje).RootElement,
+        };
+
+        Assert.Equal(HttpStatusCode.Created, (await klient.PostAsJsonAsync(url, gjenopprettet)).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await klient.PostAsJsonAsync(url, gjenopprettet)).StatusCode);
+
+        var liste = await klient.GetFromJsonAsync<JsonElement>(url);
+        Assert.Equal(["Mur 1", "Mur 2"], liste.EnumerateArray().Select(d => d.GetProperty("navn").GetString()));
+        Assert.Equal(id, liste[0].GetProperty("id").GetString());
+    }
+
+    [Fact]
     public async Task En_tiltaksdel_kan_slettes_men_bare_gjennom_sitt_eget_prosjekt()
     {
         var klient = app.CreateClient();

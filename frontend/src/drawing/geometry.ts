@@ -46,7 +46,22 @@ export function harKryssendeKanter(ring: Punkt[]) {
   return false
 }
 
+/** Om geometrien er en flate med kanter som krysser hverandre */
+export const krysserSegSelv = (g: Geometri) => g.type === 'flate' && harKryssendeKanter(g.koordinater[0])
+
+/** Punktene man kan velge. Det siste i en flate er det samme som det første. */
+export const hjørnerI = (g: Geometri): Punkt[] => (g.type === 'flate' ? g.koordinater[0].slice(0, -1) : punkterI(g))
+
 export function foreslåttNavn(navn: string[]) {
   const numre = navn.map((n) => Number(/^Mur (\d+)$/.exec(n)?.[1] ?? 0))
   return `Mur ${Math.max(0, ...numre) + 1}`
+}
+
+/** Geometrien uten punktet, eller null når det ville blitt for få igjen. */
+export function utenPunkt(g: Geometri, indeks: number): Geometri | null {
+  if (g.type === 'linje')
+    return g.koordinater.length > 2 ? { type: 'linje', koordinater: g.koordinater.toSpliced(indeks, 1) } : null
+  if (g.type === 'punkt') return null
+  const hjørner = hjørnerI(g).toSpliced(indeks, 1)
+  return hjørner.length >= 3 ? { type: 'flate', koordinater: [[...hjørner, hjørner[0]]] } : null
 }

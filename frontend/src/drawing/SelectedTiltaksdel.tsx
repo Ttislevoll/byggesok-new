@@ -4,33 +4,63 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { forklaring } from '@/lib/request'
-import { endreTiltaksdel, geometrinavn, slettTiltaksdel, tiltakstyper, type Tiltaksdel } from './api'
+import { geometrinavn, tiltakstyper, type Redigering, type Tiltaksdel, type TiltaksdelSkjema } from './api'
 
 type Props = {
-  prosjektId: string
   tiltaksdel: Tiltaksdel
-  onEndret: () => Promise<unknown>
+  redigering: Redigering | null
+  /** Mens man tegner noe nytt, kan geometrien ikke endres */
+  låst: boolean
+  onRediger: (redigering: Redigering | null) => void
+  onLagre: (skjema: TiltaksdelSkjema) => Promise<unknown>
+  onSlett: () => Promise<unknown>
+}
+
+const redigeringsvalg: Record<Redigering, { navn: string; hjelp: string }> = {
+  punkter: {
+    navn: 'Endre punkter',
+    hjelp: 'Dra et punkt for å flytte det, eller dra på en kant for å sette inn et nytt. Klikk på et punkt og trykk Delete for å fjerne det. En linje må ha minst to punkter, en flate tre.',
+  },
+  flytt: { navn: 'Flytt', hjelp: 'Dra i tiltaksdelen for å flytte den.' },
 }
 
 /** Innholdet i høyre kolonne for den valgte tiltaksdelen. */
-export function SelectedTiltaksdel({ prosjektId, tiltaksdel, onEndret }: Props) {
+export function SelectedTiltaksdel({ tiltaksdel, redigering, låst, onRediger, onLagre, onSlett }: Props) {
   const id = useId()
   const [navn, setNavn] = useState(tiltaksdel.navn)
   const [beskrivelse, setBeskrivelse] = useState(tiltaksdel.beskrivelse ?? '')
-  const [bekrefter, setBekrefter] = useState(false)
 
   const endring = useMutation({
-    mutationFn: () =>
-      endreTiltaksdel(prosjektId, tiltaksdel.id, { navn, beskrivelse: beskrivelse.trim() || null }),
-    onSuccess: onEndret,
+    mutationFn: () => onLagre({ navn: navn.trim(), beskrivelse: beskrivelse.trim() || null }),
   })
-  const sletting = useMutation({ mutationFn: () => slettTiltaksdel(prosjektId, tiltaksdel.id), onSuccess: onEndret })
+  const sletting = useMutation({ mutationFn: onSlett })
+  // Et punkt har ingen punkter å sette inn eller fjerne
+  const valg: Redigering[] = tiltaksdel.geometri.type === 'punkt' ? ['flytt'] : ['punkter', 'flytt']
 
   return (
     <div className="flex flex-col gap-3">
       <p className="text-muted-foreground">
         {tiltakstyper[tiltaksdel.tiltakstype]} · {geometrinavn[tiltaksdel.geometri.type]}
       </p>
+      <div className="flex flex-wrap gap-2">
+        {valg.map((v) => (
+          <Button
+            key={v}
+            variant={redigering === v ? 'default' : 'outline'}
+            aria-pressed={redigering === v}
+            disabled={låst}
+            onClick={() => onRediger(v)}
+          >
+            {redigeringsvalg[v].navn}
+          </Button>
+        ))}
+        {redigering && (
+          <Button variant="outline" onClick={() => onRediger(null)}>
+            Ferdig
+          </Button>
+        )}
+      </div>
+      {redigering && <p className="text-xs">{redigeringsvalg[redigering].hjelp} Esc avslutter.</p>}
       <form
         className="flex flex-col gap-2"
         onSubmit={(hendelse) => {
@@ -51,28 +81,14 @@ export function SelectedTiltaksdel({ prosjektId, tiltaksdel, onEndret }: Props) 
           Lagre
         </Button>
       </form>
-      {bekrefter ? (
-        <>
-          <p>Slette «{tiltaksdel.navn}»? Dette kan ikke angres.</p>
-          {sletting.isError && (
-            <p role="alert" className="text-destructive">
-              Tiltaksdelen ble ikke slettet
-            </p>
-          )}
-          <div className="flex gap-2">
-            <Button variant="destructive" disabled={sletting.isPending} onClick={() => sletting.mutate()}>
-              Ja, slett tiltaksdelen
-            </Button>
-            <Button variant="outline" onClick={() => setBekrefter(false)}>
-              Behold
-            </Button>
-          </div>
-        </>
-      ) : (
-        <Button variant="outline" className="self-start" onClick={() => setBekrefter(true)}>
-          Slett tiltaksdelen
-        </Button>
+      {sletting.isError && (
+        <p role="alert" className="text-destructive">
+          Tiltaksdelen ble ikke slettet
+        </p>
       )}
+      <Button variant="outline" className="self-start" disabled={sletting.isPending} onClick={() => sletting.mutate()}>
+        Slett tiltaksdelen
+      </Button>
     </div>
   )
 }

@@ -6,7 +6,8 @@ import Overlay from 'ol/Overlay'
 import 'ol/ol.css'
 import { useEffect, useRef, useState } from 'react'
 import { DrawingToolbar } from '@/drawing/DrawingToolbar'
-import { lagTiltaksdellag, startTegning, tiltaksdelFeature } from './drawingSetup'
+import { lagTiltaksdellag, nyttSenter, startTegning, tiltaksdelFeature } from './drawingSetup'
+import { startRedigering } from './editingSetup'
 import type { MapContent } from './mapContent'
 import {
   kanVelges,
@@ -26,7 +27,8 @@ const vis = (kart: Map, område: number[]) =>
 
 export function MapView(innhold: MapContent) {
   const { lagrede, forhåndsvisning, utsnitt, startutsnitt, fremhevet, boks, onKlikk, onHover } = innhold
-  const { tiltaksdeler, valgtTiltaksdel, verktøy, tegnefeil, onVerktøy, onPåbegynt, onTegnet, onVelgTiltaksdel } = innhold
+  const { redigering, onRedigert, onFerdig, onAngre, onGjørOm, senterPå } = innhold
+  const { tiltaksdeler, valgtTiltaksdel, verktøy, kartmelding, onVerktøy, onPåbegynt, onTegnet, onVelgTiltaksdel } = innhold
   const [lag] = useState(() => ({
     lagrede: lagTeiglag('lagrede'),
     forhåndsvisning: lagTeiglag('forhåndsvisning'),
@@ -35,10 +37,11 @@ export function MapView(innhold: MapContent) {
   }))
   const [velgbart, setVelgbart] = useState(false)
   // Kartet settes opp én gang, så det leser de gjeldende funksjonene herfra
-  const hendelser = useRef({ onKlikk, onHover, onVelgTiltaksdel, tegner: false })
+  // `opptatt`: man tegner eller redigerer, og klikk skal ikke velge noe
+  const hendelser = useRef({ onKlikk, onHover, onVelgTiltaksdel, opptatt: false })
   useEffect(() => {
-    hendelser.current = { onKlikk, onHover, onVelgTiltaksdel, tegner: verktøy !== null }
-  }, [onKlikk, onHover, onVelgTiltaksdel, verktøy])
+    hendelser.current = { onKlikk, onHover, onVelgTiltaksdel, opptatt: verktøy !== null || redigering !== null }
+  }, [onKlikk, onHover, onVelgTiltaksdel, verktøy, redigering])
   const kartet = useRef<Map>(null)
   const tegningSlutt = useRef(0)
   const element = useRef<HTMLDivElement>(null)
@@ -75,7 +78,7 @@ export function MapView(innhold: MapContent) {
     kart.getViewport()!.addEventListener('pointerleave', () => hold(null))
     kart.on('singleclick', (hendelse) => {
       // Et dobbeltklikk avslutter tegningen på første klikk. Det andre skal ikke velge noe.
-      if (hendelser.current.tegner || Date.now() - tegningSlutt.current < 600) return
+      if (hendelser.current.opptatt || Date.now() - tegningSlutt.current < 600) return
       // En tiltaksdel går foran eiendommen under den
       const tegnet = kart.forEachFeatureAtPixel(hendelse.pixel, (f) => f, {
         layerFilter: (l) => l === lag.tiltaksdeler,
@@ -121,6 +124,22 @@ export function MapView(innhold: MapContent) {
     )
   }, [lag, tiltaksdeler, valgtTiltaksdel])
 
+  // Etter at tiltaksdelene er lagt i kartet
+  useEffect(() => {
+    if (!redigering || !valgtTiltaksdel) return
+    return startRedigering(kartet.current!, lag.tiltaksdeler.getSource()!, valgtTiltaksdel, redigering, {
+      onRedigert,
+      onFerdig,
+    })
+  }, [lag, tiltaksdeler, valgtTiltaksdel, redigering, onRedigert, onFerdig])
+
+  useEffect(() => {
+    if (!senterPå) return
+    const visning = kartet.current!.getView()
+    const senter = nyttSenter(visning.calculateExtent(kartet.current!.getSize()), senterPå)
+    if (senter) visning.animate({ center: senter, duration: 400 })
+  }, [senterPå])
+
   useEffect(() => {
     if (!verktøy) return
     return startTegning(kartet.current!, lag.tiltaksdeler.getSource()!, verktøy, {
@@ -134,8 +153,8 @@ export function MapView(innhold: MapContent) {
   }, [lag, verktøy, onPåbegynt, onTegnet, onVerktøy])
 
   useEffect(() => {
-    // Boksen er i veien mens man tegner
-    if (!boks || verktøy) return
+    // Boksen er i veien mens man tegner eller redigerer
+    if (!boks || verktøy || redigering) return
     const overlegg = new Overlay({
       element: boks.element,
       position: boks.posisjon,
@@ -158,7 +177,7 @@ export function MapView(innhold: MapContent) {
       størrelse.disconnect()
       kart.removeOverlay(overlegg)
     }
-  }, [boks, verktøy])
+  }, [boks, verktøy, redigering])
 
   useEffect(() => {
     const kilde = lag.forhåndsvisning.getSource()!
@@ -186,11 +205,18 @@ export function MapView(innhold: MapContent) {
       />
       {!velgbart && (
         <p className="pointer-events-none absolute top-2 left-1/2 -translate-x-1/2 rounded-md border bg-background/90 px-2 py-1 text-xs">
-          Zoom inn for å velge eiendom og tegne
+          Zoom inn for å velge eiendom, tegne og redigere
         </p>
       )}
       {onVerktøy && (
-        <DrawingToolbar verktøy={verktøy} nærNok={velgbart} melding={tegnefeil} onVelg={onVerktøy} />
+        <DrawingToolbar
+          verktøy={verktøy}
+          nærNok={velgbart}
+          melding={kartmelding}
+          onVelg={onVerktøy}
+          onAngre={onAngre}
+          onGjørOm={onGjørOm}
+        />
       )}
       <p className="absolute bottom-2 left-2 rounded-md border bg-background/90 px-2 py-1 text-xs whitespace-pre tabular-nums">
         EUREF89 UTM 32{'  '}

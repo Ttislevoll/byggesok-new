@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, expect, test, vi } from 'vitest'
 import App from '@/App'
@@ -8,6 +8,8 @@ import type { Geometri, Tiltaksdel } from './api'
 
 const linje: Geometri = { type: 'linje', koordinater: [[291074.4212345678, 6704324.16], [291067.29, 6704319.66]] }
 const sløyfe: Geometri = { type: 'flate', koordinater: [[[0, 0], [10, 10], [10, 0], [0, 10], [0, 0]]] }
+
+const flyttet: Geometri = { type: 'linje', koordinater: [[291080, 6704330], [291067.29, 6704319.66]] }
 
 // OpenLayers trenger en ekte nettleser. Her tegnes det med knapper.
 vi.mock('@/map/MapView', async () => {
@@ -20,11 +22,24 @@ vi.mock('@/map/MapView', async () => {
         </p>
         <p data-testid="start">{kart.startutsnitt?.length ?? 0}</p>
         {kart.onVerktøy && (
-          <DrawingToolbar verktøy={kart.verktøy} nærNok melding={kart.tegnefeil} onVelg={kart.onVerktøy} />
+          <DrawingToolbar
+            verktøy={kart.verktøy}
+            nærNok
+            melding={kart.kartmelding}
+            onVelg={kart.onVerktøy}
+            onAngre={kart.onAngre}
+            onGjørOm={kart.onGjørOm}
+          />
         )}
         <button onClick={() => kart.onPåbegynt(true)}>sett første punkt</button>
         <button onClick={() => kart.onTegnet(linje)}>fullfør linjen</button>
         <button onClick={() => kart.onTegnet(sløyfe)}>fullfør sløyfen</button>
+        <p data-testid="redigering">{kart.redigering ?? 'ingen'}</p>
+        <p data-testid="geometri">{JSON.stringify(kart.tiltaksdeler[0]?.geometri)}</p>
+        <p data-testid="senter">{JSON.stringify(kart.senterPå)}</p>
+        <button onClick={() => kart.onRedigert(flyttet)}>dra et punkt</button>
+        <button onClick={() => kart.onRedigert(sløyfe)}>dra til sløyfe</button>
+        <button onClick={kart.onFerdig}>esc i kartet</button>
         <button onClick={() => kart.onVelgTiltaksdel(kart.tiltaksdeler[0].id)}>klikk på tegningen</button>
       </>
     ),
@@ -36,7 +51,7 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-const lagret: Tiltaksdel = { id: 't1', tiltakstype: 'mur', navn: 'Mur 1', beskrivelse: null, geometri: linje }
+const lagret: Tiltaksdel = { id: 't1', opprettet: '2026-11-27T12:00:00Z', tiltakstype: 'mur', navn: 'Mur 1', beskrivelse: null, geometri: linje }
 
 function vis({ deler = [] as Tiltaksdel[], lagringSvikter = false, ventPåLagring = null as Promise<void> | null } = {}) {
   const kall: { metode: string; url: string; innhold?: unknown }[] = []
@@ -51,14 +66,19 @@ function vis({ deler = [] as Tiltaksdel[], lagringSvikter = false, ventPåLagrin
     if (url === '/api/prosjekter') return Response.json([prosjekt])
     if (!url.includes('/tiltaksdeler')) return Response.json([])
     if (metode === 'GET') return Response.json(deler)
+    // Som en ekte server: skjermen rekker å bli tegnet før feilen kommer
+    if (lagringSvikter) await new Promise((ferdig) => setTimeout(ferdig, 20))
     if (lagringSvikter) return Response.json({ title: 'Ugyldig geometri' }, { status: 400 })
     const id = url.split('/')[5]
     if (metode === 'DELETE') deler = deler.filter((d) => d.id !== id)
-    if (metode === 'PUT') deler = deler.map((d) => (d.id === id ? { ...d, ...innhold } : d))
+    if (metode === 'PUT') {
+      deler = deler.map((d) => (d.id === id ? { ...d, ...innhold } : d))
+      return Response.json(deler.find((d) => d.id === id))
+    }
     if (metode === 'POST') {
       await ventPåLagring
-      const ny = { id: `t${deler.length + 1}`, ...innhold }
-      deler = [...deler, ny]
+      const ny = { id: `t${deler.length + 1}`, opprettet: `2026-11-27T12:00:0${deler.length}Z`, ...innhold }
+      deler = [...deler, ny].sort((a, b) => a.opprettet.localeCompare(b.opprettet))
       return Response.json(ny, { status: 201 })
     }
     return new Response(null, { status: 204 })
@@ -175,21 +195,100 @@ test('en tiltaksdel velges i kartet, og navn og beskrivelse kan endres', async (
   fireEvent.click(within(valgt).getByRole('button', { name: 'Lagre' }))
 
   expect(await screen.findByRole('button', { name: /^Nordmuren/ })).toBeTruthy()
-  expect(kall.find((k) => k.metode === 'PUT')!.innhold).toEqual({ navn: 'Nordmuren', beskrivelse: null })
+  expect(kall.find((k) => k.metode === 'PUT')!.innhold).toEqual({ navn: 'Nordmuren', beskrivelse: null, geometri: linje })
 })
 
-test('en tiltaksdel velges i listen og slettes etter bekreftelse', async () => {
+test('en tiltaksdel velges i listen og slettes uten bekreftelse', async () => {
   vis({ deler: [lagret] })
   fireEvent.click(await rad())
 
   trykk('Slett tiltaksdelen')
-  trykk('Behold')
-  trykk('Slett tiltaksdelen')
-  trykk('Ja, slett tiltaksdelen')
 
   await ferdigLastet()
   expect(kart()).toBe('0 tegnet, valgt ingen')
   expect(screen.getByText('Ingen tiltaksdel er valgt.')).toBeTruthy()
+})
+
+const knapp = (navn: string) => screen.getByRole<HTMLButtonElement>('button', { name: navn })
+const rader = () =>
+  within(screen.getByRole('list', { name: 'Tiltaksdeler i prosjektet' }))
+    .queryAllByRole('button')
+    .map((r) => r.firstChild!.textContent)
+const venterPå = (forventet: string[]) => waitFor(() => expect(rader()).toEqual(forventet))
+const angreKlar = () => waitFor(() => expect(knapp('Angre').disabled).toBe(false))
+const mur2: Tiltaksdel = { ...lagret, id: 't2', navn: 'Mur 2', opprettet: '2026-11-27T12:00:01Z' }
+
+test('en sletting angres, med samme identitet og plass, og kan gjøres om', async () => {
+  const { kall } = vis({ deler: [lagret, mur2] })
+  fireEvent.click(await rad())
+  expect(knapp('Angre').disabled).toBe(true)
+  trykk('Slett tiltaksdelen')
+  await venterPå(['Mur 2'])
+  await angreKlar()
+
+  trykk('Angre')
+
+  await venterPå(['Mur 1', 'Mur 2'])
+  expect(kart()).toBe('2 tegnet, valgt t1')
+  expect(kall.find((k) => k.metode === 'POST')!.innhold).toMatchObject({ id: 't1', opprettet: lagret.opprettet })
+
+  await waitFor(() => expect(knapp('Gjør om').disabled).toBe(false))
+  trykk('Gjør om')
+  await venterPå(['Mur 2'])
+})
+
+test('en ny tegning kan angres', async () => {
+  vis()
+  await tegnLinje()
+  trykk('Lagre')
+  await angreKlar()
+
+  trykk('Angre')
+
+  await ferdigLastet()
+  expect(kart()).toBe('0 tegnet, valgt ingen')
+})
+
+test('hver lagring av navnet er ett angresteg, og en ny endring tømmer «gjør om»', async () => {
+  vis({ deler: [lagret] })
+  fireEvent.click(await rad())
+  const giNavn = async (navn: string) => {
+    const valgt = screen.getByRole('region', { name: 'Valgt tiltaksdel' })
+    fireEvent.change(within(valgt).getByLabelText('Navn'), { target: { value: navn } })
+    fireEvent.click(within(valgt).getByRole('button', { name: 'Lagre' }))
+    await venterPå([navn])
+  }
+  await giNavn('Nordmuren')
+  await giNavn('Sørmuren')
+
+  trykk('Angre')
+  await venterPå(['Nordmuren'])
+  expect(screen.getByDisplayValue('Nordmuren')).toBeTruthy()
+
+  await giNavn('Vestmuren')
+  await waitFor(() => expect(knapp('Gjør om').disabled).toBe(true))
+})
+
+test('Ctrl+Z, Ctrl+Y og Ctrl+Shift+Z virker, men ikke i et tekstfelt', async () => {
+  vis({ deler: [lagret] })
+  fireEvent.click(await rad())
+  trykk('Slett tiltaksdelen')
+  await ferdigLastet()
+  await angreKlar()
+
+  fireEvent.keyDown(screen.getByRole('combobox'), { key: 'z', ctrlKey: true })
+  fireEvent.keyDown(window, { key: 'z', ctrlKey: true })
+  await venterPå(['Mur 1'])
+
+  await waitFor(() => expect(knapp('Gjør om').disabled).toBe(false))
+  fireEvent.keyDown(window, { key: 'y', ctrlKey: true })
+  await ferdigLastet()
+
+  await angreKlar()
+  fireEvent.keyDown(window, { key: 'z', ctrlKey: true })
+  await venterPå(['Mur 1'])
+  fireEvent.keyDown(window, { key: 'Z', ctrlKey: true, shiftKey: true })
+  await ferdigLastet()
 })
 
 test('et åpnet prosjekt zoomer til tiltaksdelene', async () => {
@@ -264,4 +363,132 @@ test('blir tegningen lagret mens varselet står, går man videre', async () => {
 
   expect(await screen.findByRole('button', { name: 'Nytt prosjekt' })).toBeTruthy()
   expect(screen.queryByRole('dialog')).toBeNull()
+})
+
+const vist = (id: string) => screen.getByTestId(id).textContent
+const geometriIKartet = (g: Geometri) => waitFor(() => expect(vist('geometri')).toBe(JSON.stringify(g)))
+
+async function endrePunkter(deler = [lagret]) {
+  const oppsett = vis({ deler })
+  fireEvent.click(await rad())
+  trykk('Endre punkter')
+  return oppsett
+}
+
+test('en redigering lagres med en gang, og angre henter geometrien tilbake', async () => {
+  const { kall } = await endrePunkter()
+  expect(vist('redigering')).toBe('punkter')
+
+  trykk('dra et punkt')
+
+  await geometriIKartet(flyttet)
+  await angreKlar()
+  expect(kall.find((k) => k.metode === 'PUT')!.innhold).toMatchObject({ geometri: flyttet })
+  expect(screen.queryByRole('dialog')).toBeNull()
+
+  trykk('Angre')
+
+  await geometriIKartet(linje)
+  // Den berørte blir valgt og vist, og man er fortsatt i redigeringen
+  expect(kart()).toBe('1 tegnet, valgt t1')
+  expect(vist('senter')).toBe(JSON.stringify(linje))
+  expect(vist('redigering')).toBe('punkter')
+})
+
+test.each(['Ferdig', 'esc i kartet'])('«%s» avslutter redigeringen og beholder endringen', async (avslutt) => {
+  await endrePunkter()
+  trykk('dra et punkt')
+  await geometriIKartet(flyttet)
+
+  trykk(avslutt)
+
+  expect(vist('redigering')).toBe('ingen')
+  expect(vist('geometri')).toBe(JSON.stringify(flyttet))
+})
+
+test('velger man en annen i listen, avsluttes redigeringen', async () => {
+  await endrePunkter([lagret, mur2])
+
+  fireEvent.click(screen.getByRole('button', { name: /^Mur 2/ }))
+  fireEvent.click(screen.getByRole('button', { name: /^Mur 1/ }))
+
+  expect(vist('redigering')).toBe('ingen')
+})
+
+test('et punkt kan bare flyttes, ikke få endret punktene', async () => {
+  vis({ deler: [{ ...lagret, geometri: { type: 'punkt', koordinater: [1, 2] } }] })
+  fireEvent.click(await rad())
+
+  expect(screen.queryByRole('button', { name: 'Endre punkter' })).toBeNull()
+  trykk('Flytt')
+  expect(vist('redigering')).toBe('flytt')
+})
+
+test('en endring som gir kryssende kanter, avvises uten å lagres', async () => {
+  const { kall } = await endrePunkter()
+
+  trykk('dra til sløyfe')
+
+  expect(screen.getByRole('alert').textContent).toContain('kanter som krysser')
+  expect(vist('geometri')).toBe(JSON.stringify(linje))
+  expect(kall.some((k) => k.metode === 'PUT')).toBe(false)
+})
+
+test('feiler lagringen, vises det som er lagret, og historikken står uendret', async () => {
+  vis({ deler: [lagret], lagringSvikter: true })
+  fireEvent.click(await rad())
+  trykk('Endre punkter')
+
+  trykk('dra et punkt')
+
+  expect((await screen.findByRole('alert')).textContent).toBe('Endringen ble ikke lagret. Ugyldig geometri')
+  await geometriIKartet(linje)
+  expect(knapp('Angre').disabled).toBe(true)
+})
+
+test('feiler slettingen, vises en feilmelding', async () => {
+  vis({ deler: [lagret], lagringSvikter: true })
+  fireEvent.click(await rad())
+
+  trykk('Slett tiltaksdelen')
+
+  expect((await screen.findByRole('alert')).textContent).toBe('Tiltaksdelen ble ikke slettet')
+  expect(rader()).toEqual(['Mur 1'])
+})
+
+test('feiler lagringen av navnet, står teksten man skrev og en feilmelding', async () => {
+  vis({ deler: [lagret], lagringSvikter: true })
+  fireEvent.click(await rad())
+  const valgt = screen.getByRole('region', { name: 'Valgt tiltaksdel' })
+  fireEvent.change(within(valgt).getByLabelText('Navn'), { target: { value: 'Nordmuren' } })
+
+  fireEvent.click(within(valgt).getByRole('button', { name: 'Lagre' }))
+
+  expect((await screen.findByRole('alert')).textContent).toContain('Endringen ble ikke lagret')
+  expect(within(valgt).getByLabelText<HTMLInputElement>('Navn').value).toBe('Nordmuren')
+})
+
+test('holder man Ctrl+Z inne, angres bare ett steg', async () => {
+  vis({ deler: [lagret] })
+  fireEvent.click(await rad())
+  trykk('Slett tiltaksdelen')
+  await ferdigLastet()
+  await angreKlar()
+
+  fireEvent.keyDown(window, { key: 'z', ctrlKey: true, repeat: true })
+  await new Promise((ferdig) => setTimeout(ferdig, 50))
+
+  expect(rader()).toEqual([])
+})
+
+test('angres slettingen av den man redigerte, starter ikke redigeringen igjen', async () => {
+  await endrePunkter()
+  trykk('Slett tiltaksdelen')
+  await ferdigLastet()
+  await angreKlar()
+
+  trykk('Angre')
+
+  await venterPå(['Mur 1'])
+  expect(vist('redigering')).toBe('ingen')
 })

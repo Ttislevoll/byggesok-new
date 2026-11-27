@@ -5,18 +5,27 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Byggesok.Api.Prosjekter;
 
-public record TiltaksdelSkjema([Required, MaxLength(200)] string Navn, string? Beskrivelse);
+/// <param name="Geometri">Uten den står geometrien uendret.</param>
+public record TiltaksdelSkjema(
+    [Required, MaxLength(200)] string Navn,
+    string? Beskrivelse,
+    TiltaksdelGeometry? Geometri);
 
+/// <param name="Id">Settes bare når en slettet tiltaksdel gjenopprettes, sammen med <paramref name="Opprettet"/>.</param>
+/// <param name="Opprettet">Bestemmer plassen i listen.</param>
 public record NyTiltaksdel(
     [Required, MaxLength(200)] string Navn,
     string? Beskrivelse,
     [Required, AllowedValues("mur")] string Tiltakstype,
-    [Required] TiltaksdelGeometry Geometri);
+    [Required] TiltaksdelGeometry Geometri,
+    Guid? Id,
+    DateTimeOffset? Opprettet);
 
-public record TiltaksdelSvar(Guid Id, string Tiltakstype, string Navn, string? Beskrivelse, TiltaksdelGeometry Geometri)
+public record TiltaksdelSvar(
+    Guid Id, string Tiltakstype, string Navn, string? Beskrivelse, TiltaksdelGeometry Geometri, DateTimeOffset Opprettet)
 {
     public static TiltaksdelSvar Fra(Tiltaksdel t) =>
-        new(t.Id, t.Tiltakstype, t.Navn, t.Beskrivelse, TiltaksdelGeometry.Fra(t.Geometri));
+        new(t.Id, t.Tiltakstype, t.Navn, t.Beskrivelse, TiltaksdelGeometry.Fra(t.Geometri), t.Opprettet);
 }
 
 [ApiController]
@@ -44,15 +53,19 @@ public class TiltaksdelController(ByggesokDbContext db) : ControllerBase
         var (geometri, feil) = ny.Geometri.TilGeometri();
         if (geometri is null) return Problem(statusCode: StatusCodes.Status400BadRequest, title: feil);
 
+        if (ny.Id is { } id && await db.Set<Tiltaksdel>().AnyAsync(t => t.Id == id, ct))
+            return Problem(statusCode: StatusCodes.Status409Conflict, title: "Tiltaksdelen finnes allerede");
+
         var nå = DateTimeOffset.UtcNow;
         var del = new Tiltaksdel
         {
+            Id = ny.Id ?? Guid.Empty,
             ProsjektId = prosjektId,
             Tiltakstype = ny.Tiltakstype,
             Navn = ny.Navn.Trim(),
             Beskrivelse = FreeText.Rens(ny.Beskrivelse),
             Geometri = geometri,
-            Opprettet = nå,
+            Opprettet = ny.Opprettet?.ToUniversalTime() ?? nå,
             Endret = nå,
         };
         db.Add(del);
@@ -66,6 +79,13 @@ public class TiltaksdelController(ByggesokDbContext db) : ControllerBase
         Guid prosjektId, Guid id, TiltaksdelSkjema skjema, CancellationToken ct)
     {
         if (await Finn(prosjektId, id, ct) is not var (prosjekt, del)) return NotFound();
+
+        if (skjema.Geometri is not null)
+        {
+            var (geometri, feil) = skjema.Geometri.TilGeometri();
+            if (geometri is null) return Problem(statusCode: StatusCodes.Status400BadRequest, title: feil);
+            del.Geometri = geometri;
+        }
 
         var nå = DateTimeOffset.UtcNow;
         del.Navn = skjema.Navn.Trim();
