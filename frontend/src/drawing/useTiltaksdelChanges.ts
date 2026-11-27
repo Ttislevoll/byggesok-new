@@ -6,6 +6,7 @@ import {
   slettTiltaksdel,
   type NyTiltaksdel,
   type Tiltaksdel,
+  type TiltaksdelSkjema,
 } from './api'
 import { tiltaksdelvalg } from './queries'
 
@@ -97,7 +98,7 @@ export function useTiltaksdelChanges(prosjektId: string) {
         registrer({ før: null, etter: lagret })
         return lagret
       }),
-    endre: (id: string, felter: Partial<Pick<Tiltaksdel, 'navn' | 'beskrivelse' | 'geometri'>>) =>
+    endre: (id: string, felter: Partial<TiltaksdelSkjema & Pick<Tiltaksdel, 'geometri'>>) =>
       iKø(async () => {
         const før = finn(id)
         if (!før) return

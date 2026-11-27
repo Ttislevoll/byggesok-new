@@ -24,6 +24,8 @@ vi.mock('@/map/MapView', async () => {
         {kart.onVerktøy && (
           <DrawingToolbar
             verktøy={kart.verktøy}
+            måling={kart.måling}
+            onMål={kart.onMål}
             nærNok
             melding={kart.kartmelding}
             onVelg={kart.onVerktøy}
@@ -41,6 +43,7 @@ vi.mock('@/map/MapView', async () => {
         <button onClick={() => kart.onRedigert(sløyfe)}>dra til sløyfe</button>
         <button onClick={kart.onFerdig}>esc i kartet</button>
         <button onClick={() => kart.onVelgTiltaksdel(kart.tiltaksdeler[0].id)}>klikk på tegningen</button>
+        <button onClick={() => kart.onVelgTiltaksdel(kart.tiltaksdeler[1].id)}>klikk på den andre</button>
       </>
     ),
   }
@@ -51,7 +54,8 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-const lagret: Tiltaksdel = { id: 't1', opprettet: '2026-11-27T12:00:00Z', tiltakstype: 'mur', navn: 'Mur 1', beskrivelse: null, geometri: linje }
+const tomt = { oppgittLengde: null, oppgittHøyde: null, oppgittGrunnflate: null, murtype: null, materiale: null, merknad: null }
+const lagret: Tiltaksdel = { ...tomt, id: 't1', opprettet: '2026-11-27T12:00:00Z', tiltakstype: 'mur', navn: 'Mur 1', beskrivelse: null, geometri: linje }
 
 function vis({ deler = [] as Tiltaksdel[], lagringSvikter = false, ventPåLagring = null as Promise<void> | null } = {}) {
   const kall: { metode: string; url: string; innhold?: unknown }[] = []
@@ -195,7 +199,7 @@ test('en tiltaksdel velges i kartet, og navn og beskrivelse kan endres', async (
   fireEvent.click(within(valgt).getByRole('button', { name: 'Lagre' }))
 
   expect(await screen.findByRole('button', { name: /^Nordmuren/ })).toBeTruthy()
-  expect(kall.find((k) => k.metode === 'PUT')!.innhold).toEqual({ navn: 'Nordmuren', beskrivelse: null, geometri: linje })
+  expect(kall.find((k) => k.metode === 'PUT')!.innhold).toMatchObject({ ...tomt, navn: 'Nordmuren', beskrivelse: null, geometri: linje })
 })
 
 test('en tiltaksdel velges i listen og slettes uten bekreftelse', async () => {
@@ -491,4 +495,209 @@ test('angres slettingen av den man redigerte, starter ikke redigeringen igjen', 
 
   await venterPå(['Mur 1'])
   expect(vist('redigering')).toBe('ingen')
+})
+
+const trykket = (navn: string) => knapp(navn).getAttribute('aria-pressed')
+
+test('måling, tegning og redigering avløser hverandre, og ingenting lagres', async () => {
+  const { kall } = vis({ deler: [lagret] })
+  fireEvent.click(await rad())
+  trykk('Endre punkter')
+
+  trykk('Mål avstand')
+  expect(trykket('Mål avstand')).toBe('true')
+  expect(vist('redigering')).toBe('ingen')
+
+  trykk('Mål areal')
+  expect(trykket('Mål avstand')).toBe('false')
+
+  trykk('Linje')
+  expect(trykket('Mål areal')).toBe('false')
+
+  trykk('Mål areal')
+  expect(trykket('Linje')).toBe('false')
+
+  trykk('Flytt')
+  expect(trykket('Mål areal')).toBe('false')
+  expect(kall.every((k) => k.metode === 'GET')).toBe(true)
+})
+
+const høyre = () => screen.getByRole('region', { name: 'Valgt tiltaksdel' })
+const felt = (navn: string) => within(høyre()).getByLabelText<HTMLInputElement>(navn)
+const skriv = (navn: string, verdi: string) => fireEvent.change(felt(navn), { target: { value: verdi } })
+/** Merkene som hører til et felt */
+const merker = (navn: string) => document.getElementById(felt(navn).getAttribute('aria-describedby') ?? '')?.textContent ?? ''
+const lagre = () => fireEvent.click(within(høyre()).getByRole('button', { name: 'Lagre' }))
+const puter = (kall: { metode: string }[]) => kall.filter((k) => k.metode === 'PUT')
+
+async function velgMur(deler = [lagret]) {
+  const oppsett = vis({ deler })
+  fireEvent.click(await rad())
+  return oppsett
+}
+
+test('tomme oppgitte felter merkes «Mangler», unntatt grunnflate', async () => {
+  await velgMur()
+
+  for (const navn of ['Lengde (m)', 'Største høyde (m)', 'Murtype', 'Materiale']) expect(merker(navn)).toBe('Mangler')
+  expect(merker('Grunnflate (m²)')).toBe('')
+  expect(merker('Merknad')).toBe('')
+})
+
+test('oppgitte tall godtar komma og punktum, lagres samlet og vises med komma', async () => {
+  const { kall } = await velgMur()
+  skriv('Lengde (m)', '12.50')
+  skriv('Største høyde (m)', ' 1,25 ')
+  skriv('Materiale', 'Granitt')
+  skriv('Merknad', 'Ring naboen')
+
+  lagre()
+
+  await waitFor(() => expect(felt('Lengde (m)').value).toBe('12,5'))
+  expect(felt('Største høyde (m)').value).toBe('1,25')
+  expect(merker('Materiale')).toBe('')
+  expect(puter(kall)).toHaveLength(1)
+  expect(puter(kall)[0]).toMatchObject({
+    innhold: { oppgittLengde: 12.5, oppgittHøyde: 1.25, oppgittGrunnflate: null, materiale: 'Granitt', merknad: 'Ring naboen' },
+  })
+
+  await angreKlar()
+  trykk('Angre')
+  await waitFor(() => expect(felt('Materiale').value).toBe(''))
+  expect(felt('Lengde (m)').value).toBe('')
+})
+
+test.each(['0', '0,00', '-1', '1,005', '1 000', 'tolv'])('«%s» lagres ikke som mål', async (verdi) => {
+  const { kall } = await velgMur()
+  skriv('Lengde (m)', verdi)
+
+  lagre()
+
+  expect(felt('Lengde (m)').validity.valid).toBe(false)
+  expect(puter(kall)).toHaveLength(0)
+})
+
+test('ulagrede felter merkes «Ikke lagret» til de lagres eller settes tilbake', async () => {
+  await velgMur()
+  skriv('Navn', 'Nordmuren')
+  skriv('Murtype', 'Tørrmur')
+  expect(merker('Navn')).toBe('Ikke lagret')
+  expect(merker('Murtype')).toBe('Ikke lagret')
+  expect(merker('Materiale')).toBe('Mangler')
+
+  skriv('Navn', 'Mur 1')
+  expect(merker('Navn')).toBe('')
+
+  lagre()
+  await waitFor(() => expect(merker('Murtype')).toBe(''))
+})
+
+test('en geometriendring og angre beholder det man har skrevet', async () => {
+  await velgMur()
+  skriv('Merknad', 'Husk')
+  trykk('Endre punkter')
+
+  trykk('dra et punkt')
+  await angreKlar()
+  trykk('Angre')
+  await geometriIKartet(linje)
+
+  expect(felt('Merknad').value).toBe('Husk')
+  expect(screen.queryByRole('dialog')).toBeNull()
+})
+
+const forkastvarsel = () => screen.findByRole('dialog', { name: 'Forkast endringene?' })
+
+test.each([
+  ['listen', () => fireEvent.click(screen.getByRole('button', { name: /^Mur 2/ }))],
+  ['kartet', () => trykk('klikk på den andre')],
+])('bytter man tiltaksdel i %s med ulagrede felter, spør appen først', async (_, bytt) => {
+  await velgMur([lagret, mur2])
+  skriv('Navn', 'Nordmuren')
+
+  bytt()
+  await forkastvarsel()
+  trykk('Fortsett å redigere')
+  expect(felt('Navn').value).toBe('Nordmuren')
+  expect(kart()).toBe('2 tegnet, valgt t1')
+
+  bytt()
+  await forkastvarsel()
+  trykk('Forkast')
+  expect(felt('Navn').value).toBe('Mur 2')
+  fireEvent.click(screen.getByRole('button', { name: /^Mur 1/ }))
+  expect(felt('Navn').value).toBe('Mur 1')
+})
+
+test('angre som treffer en annen tiltaksdel, bytter ikke uten å spørre', async () => {
+  await velgMur([lagret, mur2])
+  skriv('Navn', 'Nordmuren')
+  lagre()
+  await angreKlar()
+  fireEvent.click(screen.getByRole('button', { name: /^Mur 2/ }))
+  skriv('Merknad', 'Husk')
+
+  trykk('Angre')
+
+  await forkastvarsel()
+  trykk('Fortsett å redigere')
+  expect(felt('Merknad').value).toBe('Husk')
+})
+
+test('man spørres før man forlater siden med ulagrede felter', async () => {
+  await velgMur()
+  skriv('Merknad', 'Husk')
+
+  const lukking = new Event('beforeunload', { cancelable: true })
+  window.dispatchEvent(lukking)
+  expect(lukking.defaultPrevented).toBe(true)
+
+  fireEvent.click(screen.getByRole('link', { name: 'Alle prosjekter' }))
+  await forkastvarsel()
+  trykk('Bli her')
+  expect(felt('Merknad').value).toBe('Husk')
+
+  fireEvent.click(screen.getByRole('link', { name: 'Alle prosjekter' }))
+  await forkastvarsel()
+  trykk('Forkast')
+  expect(await screen.findByRole('link', { name: /Mur mot veien/ })).toBeTruthy()
+})
+
+test('angres en tiltaksdel med ulagrede felter bort, er de fortsatt vernet', async () => {
+  vis({ deler: [{ ...mur2, id: 't9' }] })
+  await screen.findByRole('button', { name: /^Mur 2/ })
+  trykk('Linje')
+  trykk('fullfør linjen')
+  await dialog()
+  trykk('Lagre')
+  await angreKlar()
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  skriv('Merknad', 'Husk')
+
+  trykk('Angre')
+  await venterPå(['Mur 2'])
+
+  const lukking = new Event('beforeunload', { cancelable: true })
+  window.dispatchEvent(lukking)
+  expect(lukking.defaultPrevented).toBe(true)
+  fireEvent.click(screen.getByRole('button', { name: /^Mur 2/ }))
+  await forkastvarsel()
+  trykk('Fortsett å redigere')
+
+  await waitFor(() => expect(knapp('Gjør om').disabled).toBe(false))
+  trykk('Gjør om')
+  await waitFor(() => expect(felt('Merknad').value).toBe('Husk'))
+  expect(screen.queryByRole('dialog')).toBeNull()
+})
+
+test('er både en tegning og felter ulagret, nevner varselet begge', async () => {
+  await velgMur()
+  skriv('Merknad', 'Husk')
+  trykk('Linje')
+  trykk('sett første punkt')
+
+  fireEvent.click(screen.getByRole('link', { name: 'Alle prosjekter' }))
+
+  const varsel = await screen.findByRole('dialog', { name: 'Tegningen er ikke lagret' })
+  expect(varsel.textContent).toContain('tegningen og det du har skrevet')
 })

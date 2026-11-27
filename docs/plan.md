@@ -161,13 +161,34 @@ Hvert trinn avsluttes med noe du kan prøve, og testene skal være grønne.
 - Feiler lagringen, viser kartet det som faktisk er lagret, med en feilmelding, og historikken står uendret.
 - Historikken forsvinner ved omlasting, lukking av fanen og når man går til forsiden. Det varsles ikke, siden alt allerede er lagret.
 
-### Forslag som ikke er diskutert
+### Avklaringer for trinn 8
 
-Si fra hvis noe av dette er feil.
+- Beregnede mål regnes geodetisk i frontend og lagres ikke. Backend får sin egen beregning når analysen kommer.
+- Linje viser lengde, flate viser grunnflate og omkrets, punkt viser ingen mål.
+- Beregnede mål står som ren tekst under «Beregnet fra tegningen», merket «ikke oppmålt», med én desimal for lengder og hele m² for areal.
+- Oppgitte mål er lengde, største høyde og grunnflate. Murfeltene er murtype og materiale, begge fritekst. Feltene er ikke faglig verifiserte krav.
+- Alle feltene er valgfrie og finnes for alle geometrityper. Tom lengde, høyde, murtype og materiale merkes «Mangler». Tom grunnflate merkes ikke.
+- Oppgitte tall er større enn null med maks to desimaler. Komma og punktum godtas, og de vises med komma uten overflødige nuller.
+- Merknad er et internt notat, adskilt fra beskrivelsen.
+- Oppgitte felter og merknad står i høyre kolonne under «Oppgitt av deg», i samme skjema som navn og beskrivelse. Ett «Lagre» er ett angresteg. Dialogen ved ny tegning er uendret.
+- Ingenting fylles ut automatisk, og avvik mellom oppgitte og beregnede mål varsles ikke.
+- Ulagrede felter merkes «Ikke lagret», og appen spør «Forkast endringene?» før man bytter tiltaksdel eller forlater siden.
+- Geometrivisningen er sammenslått og skrivebeskyttet: geometritype, punkter (nord og øst i EPSG:25832, to desimaler, ikke oppmålt) og sidelengder.
+- Sidelengder vises på kartet for tiltaksdelen som tegnes eller er valgt, og oppdateres under tegning og redigering.
+- «Mål avstand» og «Mål areal» ligger i verktøylinjen og virker i alle målestokker. Pekeren fester seg bare til tiltaksdeler.
+- Avstand viser sidelengder og total. Areal viser sidelengder, areal og omkrets.
+- Én måling om gangen. Den lagres ikke og kan ikke angres. Den blir stående til Esc eller til en ny måling, tegning eller redigering starter. Klikk under måling velger ingenting.
 
-- Lengder vises med én desimal og areal i hele m². Full presisjon lagres.
-- Måleverktøyet (fra `desc.md`) er midlertidig og lagres ikke.
-- Beregnede verdier merkes med at de bygger på tegningen, ikke på oppmåling.
+### Oppgaver for trinn 8
+
+| # | Oppgave | Blokkert av | Ferdig når |
+|---|---|---|---|
+| 8.1 | **Beregnede mål** | Ingen | Valgt linje viser lengde, og flate viser grunnflate og omkrets, beregnet geodetisk og merket «ikke oppmålt». Testet mot kjente verdier. |
+| 8.2 | **Sidelengder i kartet** | 8.1 | Sidelengdene vises og oppdateres mens du tegner, redigerer eller har valgt en tiltaksdel. |
+| 8.3 | **Geometrivisning** | 8.1 | Den sammenslåtte seksjonen viser geometritype, punkter og sidelengder. |
+| 8.4 | **Måleverktøy** | 8.2 | Du kan måle avstand og areal uten at noe lagres. |
+| 8.5 | **Oppgitte mål, murfelter og merknad** | Ingen | Feltene lagres, overlever omlasting, kan angres og merkes «Mangler», adskilt fra de beregnede. |
+| 8.6 | **Vern av ulagrede felter** | 8.5 | «Ikke lagret» vises, og du får «Forkast endringene?» før du bytter tiltaksdel eller forlater siden. |
 
 ### Risikoer
 

@@ -1,6 +1,6 @@
 import { never, noModifierKeys } from 'ol/events/condition'
 import { boundingExtent, getCenter } from 'ol/extent'
-import Feature from 'ol/Feature'
+import Feature, { type FeatureLike } from 'ol/Feature'
 import type Geometry from 'ol/geom/Geometry'
 import LineString from 'ol/geom/LineString'
 import Point from 'ol/geom/Point'
@@ -13,15 +13,16 @@ import VectorSource from 'ol/source/Vector'
 import CircleStyle from 'ol/style/Circle'
 import Fill from 'ol/style/Fill'
 import Stroke from 'ol/style/Stroke'
-import Style from 'ol/style/Style'
+import Style, { createEditingStyle } from 'ol/style/Style'
 import type { Geometri, Geometritype } from '@/drawing/api'
 import { punkterI } from '@/drawing/geometry'
 import { erKommando, iFeltEllerDialog } from '@/lib/keyboard'
 import { kanVelges } from './mapSetup'
+import { sidemerkestiler } from './sideLabels'
 
 export type MapTiltaksdel = { id: string; geometri: Geometri }
 
-const olTyper = { punkt: 'Point', linje: 'LineString', flate: 'Polygon' } as const
+export const olTyper = { punkt: 'Point', linje: 'LineString', flate: 'Polygon' } as const
 
 export function olGeometri({ type, koordinater }: Geometri): Geometry {
   if (type === 'punkt') return new Point(koordinater)
@@ -62,8 +63,21 @@ export function lagTiltaksdellag() {
   const valgt = tiltaksdelstil(6, 9)
   return new VectorLayer({
     source: new VectorSource(),
-    style: (feature) => (feature.get('valgt') ? valgt : vanlig),
+    // Den valgte viser sidelengdene, som følger med mens den redigeres
+    style: (feature) =>
+      feature.get('valgt') ? [valgt, ...sidemerkestiler(feature.getGeometry() as Geometry)] : vanlig,
   })
+}
+
+/** Stilen til det man holder på å tegne, med sidelengder. */
+export function skissestil(type: Geometritype) {
+  const vanlig = createEditingStyle()
+  return (feature: FeatureLike) => {
+    const geometri = feature.getGeometry() as Geometry
+    const form = geometri.getType()
+    // En flate har også en hjelpelinje, som ikke skal merkes en gang til
+    return [...(vanlig[form] ?? []), ...(form === olTyper[type] ? sidemerkestiler(geometri) : [])]
+  }
 }
 
 type Hendelser = {
@@ -83,6 +97,7 @@ export function startTegning(kart: Map, kilde: VectorSource, type: Geometritype,
 
   const tegning = new Draw({
     type: olTyper[type],
+    style: skissestil(type),
     // Ellers slipper det avsluttende klikket gjennom til eiendomsvalg og zoom
     stopClick: true,
     // Frihånd (Shift og dra) går utenom `condition` og dermed zoomgrensen

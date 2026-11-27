@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, type Dispatch, type SetStateAction } from 'react'
 import type { Geometri, Geometritype, Redigering } from '@/drawing/api'
+import type { Måletype } from '@/drawing/measure'
 import type { Teig } from '@/eiendom/api'
 import type { MapTiltaksdel } from './drawingSetup'
 
@@ -25,6 +26,9 @@ export type MapContent = {
   valgtTiltaksdel: string | null
   /** Det som tegnes nå */
   verktøy: Geometritype | null
+  /** Det måleverktøyet måler nå. Lagres ikke. */
+  måling: Måletype | null
+  onMål: (måling: Måletype | null) => void
   /** Hvorfor en tegning eller endring ikke ble tatt med */
   kartmelding: string | null
   /** Hvordan den valgte tiltaksdelen kan endres akkurat nå */
@@ -54,6 +58,8 @@ export const ingenting: MapContent = {
   tiltaksdeler: [],
   valgtTiltaksdel: null,
   verktøy: null,
+  måling: null,
+  onMål: () => {},
   kartmelding: null,
   redigering: null,
   onRedigert: () => {},

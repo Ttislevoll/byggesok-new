@@ -5,6 +5,7 @@ import Map from 'ol/Map'
 import Overlay from 'ol/Overlay'
 import 'ol/ol.css'
 import { useEffect, useRef, useState } from 'react'
+import type { Geometri } from '@/drawing/api'
 import { DrawingToolbar } from '@/drawing/DrawingToolbar'
 import { lagTiltaksdellag, nyttSenter, startTegning, tiltaksdelFeature } from './drawingSetup'
 import { startRedigering } from './editingSetup'
@@ -20,6 +21,7 @@ import {
   utstrekning,
 } from './mapSetup'
 import { formaterKoordinat } from './coordinate'
+import { startMåling } from './measureSetup'
 
 // minResolution: små eiendommer skal vises med litt omgivelser
 const vis = (kart: Map, område: number[]) =>
@@ -29,6 +31,8 @@ export function MapView(innhold: MapContent) {
   const { lagrede, forhåndsvisning, utsnitt, startutsnitt, fremhevet, boks, onKlikk, onHover } = innhold
   const { redigering, onRedigert, onFerdig, onAngre, onGjørOm, senterPå } = innhold
   const { tiltaksdeler, valgtTiltaksdel, verktøy, kartmelding, onVerktøy, onPåbegynt, onTegnet, onVelgTiltaksdel } = innhold
+  const { måling, onMål } = innhold
+  const [målt, setMålt] = useState<Geometri | null>(null)
   const [lag] = useState(() => ({
     lagrede: lagTeiglag('lagrede'),
     forhåndsvisning: lagTeiglag('forhåndsvisning'),
@@ -37,11 +41,11 @@ export function MapView(innhold: MapContent) {
   }))
   const [velgbart, setVelgbart] = useState(false)
   // Kartet settes opp én gang, så det leser de gjeldende funksjonene herfra
-  // `opptatt`: man tegner eller redigerer, og klikk skal ikke velge noe
+  // `opptatt`: man tegner, måler eller redigerer, og klikk skal ikke velge noe
   const hendelser = useRef({ onKlikk, onHover, onVelgTiltaksdel, opptatt: false })
   useEffect(() => {
-    hendelser.current = { onKlikk, onHover, onVelgTiltaksdel, opptatt: verktøy !== null || redigering !== null }
-  }, [onKlikk, onHover, onVelgTiltaksdel, verktøy, redigering])
+    hendelser.current = { onKlikk, onHover, onVelgTiltaksdel, opptatt: verktøy !== null || måling !== null || redigering !== null }
+  }, [onKlikk, onHover, onVelgTiltaksdel, verktøy, måling, redigering])
   const kartet = useRef<Map>(null)
   const tegningSlutt = useRef(0)
   const element = useRef<HTMLDivElement>(null)
@@ -153,8 +157,16 @@ export function MapView(innhold: MapContent) {
   }, [lag, verktøy, onPåbegynt, onTegnet, onVerktøy])
 
   useEffect(() => {
-    // Boksen er i veien mens man tegner eller redigerer
-    if (!boks || verktøy || redigering) return
+    if (!måling) return
+    return startMåling(kartet.current!, lag.tiltaksdeler.getSource()!, måling, {
+      onMålt: setMålt,
+      onAvsluttet: () => onMål(null),
+    })
+  }, [lag, måling, onMål])
+
+  useEffect(() => {
+    // Boksen er i veien mens man tegner, måler eller redigerer
+    if (!boks || verktøy || måling || redigering) return
     const overlegg = new Overlay({
       element: boks.element,
       position: boks.posisjon,
@@ -177,7 +189,7 @@ export function MapView(innhold: MapContent) {
       størrelse.disconnect()
       kart.removeOverlay(overlegg)
     }
-  }, [boks, verktøy, redigering])
+  }, [boks, verktøy, måling, redigering])
 
   useEffect(() => {
     const kilde = lag.forhåndsvisning.getSource()!
@@ -211,6 +223,9 @@ export function MapView(innhold: MapContent) {
       {onVerktøy && (
         <DrawingToolbar
           verktøy={verktøy}
+          måling={måling}
+          målt={målt}
+          onMål={onMål}
           nærNok={velgbart}
           melding={kartmelding}
           onVelg={onVerktøy}

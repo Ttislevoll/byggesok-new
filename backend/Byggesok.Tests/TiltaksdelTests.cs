@@ -109,6 +109,59 @@ public class TiltaksdelTests(TestApp app) : IClassFixture<TestApp>
     }
 
     [Fact]
+    public async Task Oppgitte_mål_murfelter_og_merknad_lagres_og_kan_tømmes_igjen()
+    {
+        var klient = app.CreateClient();
+        var url = await NyttProsjekt(klient);
+        var id = await Id(await Lagre(klient, url, Linje));
+        var oppgitt = new
+        {
+            navn = "Mur 1",
+            oppgittLengde = 12.35m,
+            oppgittHøyde = 1.5m,
+            oppgittGrunnflate = 4m,
+            murtype = " Tørrmur ",
+            materiale = "Granitt",
+            merknad = "Sjekk avstand til vei",
+        };
+
+        Assert.Equal(HttpStatusCode.OK, (await klient.PutAsJsonAsync($"{url}/{id}", oppgitt)).StatusCode);
+
+        await using var etterOmstart = new TestApp();
+        var del = (await etterOmstart.CreateClient().GetFromJsonAsync<JsonElement>(url))[0];
+        Assert.Equal(12.35m, del.GetProperty("oppgittLengde").GetDecimal());
+        Assert.Equal(1.5m, del.GetProperty("oppgittHøyde").GetDecimal());
+        Assert.Equal(4m, del.GetProperty("oppgittGrunnflate").GetDecimal());
+        Assert.Equal("Tørrmur", del.GetProperty("murtype").GetString());
+        Assert.Equal("Granitt", del.GetProperty("materiale").GetString());
+        Assert.Equal("Sjekk avstand til vei", del.GetProperty("merknad").GetString());
+
+        await klient.PutAsJsonAsync($"{url}/{id}", new { navn = "Mur 1", materiale = "  " });
+
+        var tømt = (await klient.GetFromJsonAsync<JsonElement>(url))[0];
+        Assert.Equal(JsonValueKind.Null, tømt.GetProperty("oppgittLengde").ValueKind);
+        Assert.Equal(JsonValueKind.Null, tømt.GetProperty("materiale").ValueKind);
+    }
+
+    [Theory]
+    [InlineData("oppgittLengde", "0")]
+    [InlineData("oppgittHøyde", "-1")]
+    [InlineData("oppgittGrunnflate", "1.005")]
+    [InlineData("oppgittLengde", "1000000000")]
+    public async Task Oppgitte_tall_må_være_større_enn_null_med_maks_to_desimaler(string felt, string verdi)
+    {
+        var klient = app.CreateClient();
+        var url = await NyttProsjekt(klient);
+        var id = await Id(await Lagre(klient, url, Linje));
+        var innhold = new StringContent(
+            $$"""{"navn":"Mur 1","{{felt}}":{{verdi}}}""", System.Text.Encoding.UTF8, "application/json");
+
+        var svar = await klient.PutAsync($"{url}/{id}", innhold);
+
+        Assert.Equal(HttpStatusCode.BadRequest, svar.StatusCode);
+    }
+
+    [Fact]
     public async Task En_slettet_tiltaksdel_kan_gjenopprettes_på_samme_plass()
     {
         var klient = app.CreateClient();
@@ -124,6 +177,8 @@ public class TiltaksdelTests(TestApp app) : IClassFixture<TestApp>
             navn = "Mur 1",
             tiltakstype = "mur",
             geometri = JsonDocument.Parse(Linje).RootElement,
+            oppgittHøyde = 1.2m,
+            merknad = "Husk nabo",
         };
 
         Assert.Equal(HttpStatusCode.Created, (await klient.PostAsJsonAsync(url, gjenopprettet)).StatusCode);
@@ -132,6 +187,8 @@ public class TiltaksdelTests(TestApp app) : IClassFixture<TestApp>
         var liste = await klient.GetFromJsonAsync<JsonElement>(url);
         Assert.Equal(["Mur 1", "Mur 2"], liste.EnumerateArray().Select(d => d.GetProperty("navn").GetString()));
         Assert.Equal(id, liste[0].GetProperty("id").GetString());
+        Assert.Equal(1.2m, liste[0].GetProperty("oppgittHøyde").GetDecimal());
+        Assert.Equal("Husk nabo", liste[0].GetProperty("merknad").GetString());
     }
 
     [Fact]

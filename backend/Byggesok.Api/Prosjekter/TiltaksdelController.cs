@@ -5,27 +5,58 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Byggesok.Api.Prosjekter;
 
-/// <param name="Geometri">Uten den står geometrien uendret.</param>
-public record TiltaksdelSkjema(
-    [Required, MaxLength(200)] string Navn,
-    string? Beskrivelse,
-    TiltaksdelGeometry? Geometri);
+/// <summary>Feltene brukeren fyller ut. Et felt som utelates, tømmes.</summary>
+public record TiltaksdelFelter
+{
+    [Required, MaxLength(200)] public string Navn { get; init; } = "";
+    public string? Beskrivelse { get; init; }
+    [PositiveMeasure] public decimal? OppgittLengde { get; init; }
+    [PositiveMeasure] public decimal? OppgittHøyde { get; init; }
+    [PositiveMeasure] public decimal? OppgittGrunnflate { get; init; }
+    [MaxLength(200)] public string? Murtype { get; init; }
+    [MaxLength(200)] public string? Materiale { get; init; }
+    public string? Merknad { get; init; }
 
-/// <param name="Id">Settes bare når en slettet tiltaksdel gjenopprettes, sammen med <paramref name="Opprettet"/>.</param>
-/// <param name="Opprettet">Bestemmer plassen i listen.</param>
-public record NyTiltaksdel(
-    [Required, MaxLength(200)] string Navn,
-    string? Beskrivelse,
-    [Required, AllowedValues("mur")] string Tiltakstype,
-    [Required] TiltaksdelGeometry Geometri,
-    Guid? Id,
-    DateTimeOffset? Opprettet);
+    public void SettPå(Tiltaksdel del)
+    {
+        del.Navn = Navn.Trim();
+        del.Beskrivelse = FreeText.Rens(Beskrivelse);
+        del.OppgittLengde = OppgittLengde;
+        del.OppgittHøyde = OppgittHøyde;
+        del.OppgittGrunnflate = OppgittGrunnflate;
+        del.Murtype = FreeText.Rens(Murtype);
+        del.Materiale = FreeText.Rens(Materiale);
+        del.Merknad = FreeText.Rens(Merknad);
+    }
+}
+
+public record TiltaksdelSkjema : TiltaksdelFelter
+{
+    /// <summary>Uten den står geometrien uendret.</summary>
+    public TiltaksdelGeometry? Geometri { get; init; }
+}
+
+public record NyTiltaksdel : TiltaksdelFelter
+{
+    [Required, AllowedValues("mur")] public string Tiltakstype { get; init; } = "";
+    [Required] public TiltaksdelGeometry? Geometri { get; init; }
+
+    /// <summary>Settes bare når en slettet tiltaksdel gjenopprettes, sammen med <see cref="Opprettet"/>.</summary>
+    public Guid? Id { get; init; }
+
+    /// <summary>Bestemmer plassen i listen.</summary>
+    public DateTimeOffset? Opprettet { get; init; }
+}
 
 public record TiltaksdelSvar(
-    Guid Id, string Tiltakstype, string Navn, string? Beskrivelse, TiltaksdelGeometry Geometri, DateTimeOffset Opprettet)
+    Guid Id, string Tiltakstype, string Navn, string? Beskrivelse,
+    decimal? OppgittLengde, decimal? OppgittHøyde, decimal? OppgittGrunnflate,
+    string? Murtype, string? Materiale, string? Merknad,
+    TiltaksdelGeometry Geometri, DateTimeOffset Opprettet)
 {
     public static TiltaksdelSvar Fra(Tiltaksdel t) =>
-        new(t.Id, t.Tiltakstype, t.Navn, t.Beskrivelse, TiltaksdelGeometry.Fra(t.Geometri), t.Opprettet);
+        new(t.Id, t.Tiltakstype, t.Navn, t.Beskrivelse, t.OppgittLengde, t.OppgittHøyde, t.OppgittGrunnflate,
+            t.Murtype, t.Materiale, t.Merknad, TiltaksdelGeometry.Fra(t.Geometri), t.Opprettet);
 }
 
 [ApiController]
@@ -50,7 +81,7 @@ public class TiltaksdelController(ByggesokDbContext db) : ControllerBase
     {
         if (await db.Prosjekter.FindAsync([prosjektId], ct) is not { } prosjekt) return NotFound();
 
-        var (geometri, feil) = ny.Geometri.TilGeometri();
+        var (geometri, feil) = ny.Geometri!.TilGeometri();
         if (geometri is null) return Problem(statusCode: StatusCodes.Status400BadRequest, title: feil);
 
         if (ny.Id is { } id && await db.Set<Tiltaksdel>().AnyAsync(t => t.Id == id, ct))
@@ -62,12 +93,12 @@ public class TiltaksdelController(ByggesokDbContext db) : ControllerBase
             Id = ny.Id ?? Guid.Empty,
             ProsjektId = prosjektId,
             Tiltakstype = ny.Tiltakstype,
-            Navn = ny.Navn.Trim(),
-            Beskrivelse = FreeText.Rens(ny.Beskrivelse),
+            Navn = ny.Navn,
             Geometri = geometri,
             Opprettet = ny.Opprettet?.ToUniversalTime() ?? nå,
             Endret = nå,
         };
+        ny.SettPå(del);
         db.Add(del);
         prosjekt.Endret = nå;
         await db.SaveChangesAsync(ct);
@@ -88,8 +119,7 @@ public class TiltaksdelController(ByggesokDbContext db) : ControllerBase
         }
 
         var nå = DateTimeOffset.UtcNow;
-        del.Navn = skjema.Navn.Trim();
-        del.Beskrivelse = FreeText.Rens(skjema.Beskrivelse);
+        skjema.SettPå(del);
         del.Endret = nå;
         prosjekt.Endret = nå;
         await db.SaveChangesAsync(ct);

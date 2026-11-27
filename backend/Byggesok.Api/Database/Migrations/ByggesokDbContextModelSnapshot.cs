@@ -159,10 +159,33 @@ namespace Byggesok.Api.Database.Migrations
                         .IsRequired()
                         .HasColumnType("geometry(Geometry, 25832)");
 
+                    b.Property<string>("Materiale")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("Merknad")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Murtype")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
                     b.Property<string>("Navn")
                         .IsRequired()
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
+
+                    b.Property<decimal?>("OppgittGrunnflate")
+                        .HasPrecision(11, 2)
+                        .HasColumnType("numeric(11,2)");
+
+                    b.Property<decimal?>("OppgittHøyde")
+                        .HasPrecision(11, 2)
+                        .HasColumnType("numeric(11,2)");
+
+                    b.Property<decimal?>("OppgittLengde")
+                        .HasPrecision(11, 2)
+                        .HasColumnType("numeric(11,2)");
 
                     b.Property<DateTimeOffset>("Opprettet")
                         .HasColumnType("timestamp with time zone");

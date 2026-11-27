@@ -28,6 +28,11 @@ public class ByggesokDbContext(DbContextOptions<ByggesokDbContext> options) : Db
         tiltaksdel.ToTable("Tiltaksdeler");
         tiltaksdel.Property(t => t.Navn).HasMaxLength(200);
         tiltaksdel.Property(t => t.Geometri).HasColumnType("geometry(Geometry, 25832)");
+        tiltaksdel.Property(t => t.OppgittLengde).HasPrecision(11, 2);
+        tiltaksdel.Property(t => t.OppgittHøyde).HasPrecision(11, 2);
+        tiltaksdel.Property(t => t.OppgittGrunnflate).HasPrecision(11, 2);
+        tiltaksdel.Property(t => t.Murtype).HasMaxLength(200);
+        tiltaksdel.Property(t => t.Materiale).HasMaxLength(200);
         tiltaksdel.HasOne<Prosjekt>().WithMany().HasForeignKey(t => t.ProsjektId);
     }
 }

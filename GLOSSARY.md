@@ -25,8 +25,21 @@ _Avoid_: Objekt, figur, element, tiltak (om en enkelt strek)
 **Tiltakstype**:
 Hva slags ting en tiltaksdel er, for eksempel mur.
 
+**Beskrivelse**:
+Brukerens tekst om hva en tiltaksdel er planlagt å bli. Kan senere inngå i søknad og nabovarsel.
+
+**Merknad**:
+Ansvarlig søkers interne notat om en tiltaksdel. Går aldri ut av appen.
+
 **Oppgitt mål**:
-Et mål, for eksempel lengde, areal eller høyde, som brukeren selv har skrevet inn for en tiltaksdel.
+Et mål, for eksempel lengde, grunnflate eller største høyde, som brukeren selv har skrevet inn for en tiltaksdel.
 
 **Beregnet mål**:
-Lengde eller areal utledet fra geometrien til en tiltaksdel. Aldri det samme som et oppgitt mål eller juridisk beregnet BYA.
+Lengde, areal eller omkrets utledet fra geometrien til en tiltaksdel. Bygger på tegningen, ikke på oppmåling. Aldri det samme som et oppgitt mål eller juridisk beregnet BYA.
+
+**Grunnflate**:
+Arealet en tiltaksdel dekker sett ovenfra. Ikke veggflaten, og ikke BYA.
+
+**Måling**:
+En midlertidig avstand eller et midlertidig areal brukeren måler i kartet. Ikke en tiltaksdel.
+_Avoid_: Måling om oppmåling i terrenget

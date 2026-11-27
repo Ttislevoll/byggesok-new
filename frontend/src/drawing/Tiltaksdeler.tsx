@@ -1,6 +1,8 @@
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { Button } from '@/components/ui/button'
+import { Modal } from '@/components/ui/modal'
 import { RightColumnContext, useMapContent } from '@/map/mapContent'
 import { erKommando, iFeltEllerDialog } from '@/lib/keyboard'
 import { forklaring } from '@/lib/request'
@@ -12,11 +14,14 @@ import {
   type NyTiltaksdel,
   type Redigering,
 } from './api'
+import { fraTekster } from './fields'
 import { foreslåttNavn, krysserSegSelv } from './geometry'
+import type { Måletype } from './measure'
 import { LeaveWarning } from './LeaveWarning'
 import { tiltaksdelvalg } from './queries'
 import { SelectedTiltaksdel } from './SelectedTiltaksdel'
 import { TiltaksdelDialog } from './TiltaksdelDialog'
+import { useFieldDraft } from './useFieldDraft'
 import { useTiltaksdelChanges, type Gjenopprettet } from './useTiltaksdelChanges'
 
 const ingen: never[] = []
@@ -29,6 +34,7 @@ export function Tiltaksdeler({ prosjektId }: { prosjektId: string }) {
   const høyre = useContext(RightColumnContext)
   const deler = useQuery(tiltaksdelvalg(prosjektId))
   const [verktøy, setVerktøy] = useState<Geometritype | null>(null)
+  const [måling, setMåling] = useState<Måletype | null>(null)
   const [påbegynt, setPåbegynt] = useState(false)
   /** Tegnet, men ikke lagret */
   const [utkast, setUtkast] = useState<Geometri | null>(null)
@@ -43,14 +49,26 @@ export function Tiltaksdeler({ prosjektId }: { prosjektId: string }) {
   const valgt = liste.find((d) => d.id === valgtId)
 
   const redigering = redigert && redigert.id === valgt?.id ? redigert.type : null
+  const kladd = useFieldDraft(valgt)
+  const ulagredeFelter = kladd.ulagretId !== null
+  /** Tiltaksdelen man vil bytte til, mens man spørres om de ulagrede feltene */
+  const [bytteTil, setBytteTil] = useState<string | null>(null)
 
-  const velg = (id: string) => {
+  const bytt = (id: string) => {
     if (id !== valgtId) setRedigert(null)
     setValgtId(id)
   }
+  /** All velging går gjennom her, så ulagrede felter ikke forsvinner uten spørsmål */
+  const velg = (id: string) => {
+    if (ulagredeFelter && id !== kladd.ulagretId) setBytteTil(id)
+    else bytt(id)
+  }
   const rediger = (type: Redigering | null) => {
     setKartmelding(null)
-    if (type) setVerktøy(null)
+    if (type) {
+      setVerktøy(null)
+      setMåling(null)
+    }
     setRedigert(type && valgt ? { id: valgt.id, type } : null)
   }
 
@@ -82,22 +100,30 @@ export function Tiltaksdeler({ prosjektId }: { prosjektId: string }) {
       (traff) => {
         if (!traff) return
         const { tiltaksdel, finnes } = traff
-        setValgtId(finnes ? tiltaksdel.id : null)
-        setRedigert((forrige) => (finnes && forrige?.id === tiltaksdel.id ? forrige : null))
+        // Det kan være skrevet noe mens vi ventet
+        gjeldende.current.vis(tiltaksdel.id, finnes)
         setSenterPå({ ...tiltaksdel.geometri })
       },
       () => setKartmelding(feilmelding),
     )
+  }
+  const visTruffet = (id: string, finnes: boolean) => {
+    if (finnes) return velg(id)
+    setRedigert((forrige) => (forrige?.id === id ? null : forrige))
+    // Ble en med ulagrede felter borte, beholdes valget så gjør om henter begge tilbake
+    if (!ulagredeFelter) setValgtId(null)
   }
   const opptatt = påbegynt || utkast !== null
   const kanAngre = endringer.kanAngre && !opptatt
   const kanGjøreOm = endringer.kanGjøreOm && !opptatt
 
   // Kartet og tastaturet får faste funksjoner, som kaller de gjeldende
-  const gjeldende = useRef({ redigerGeometri, angre: () => {}, gjørOm: () => {}, kanAngre, kanGjøreOm })
+  const gjeldende = useRef({ redigerGeometri, velg, vis: visTruffet, angre: () => {}, gjørOm: () => {}, kanAngre, kanGjøreOm })
   useEffect(() => {
     gjeldende.current = {
       redigerGeometri,
+      velg,
+      vis: visTruffet,
       angre: () => gå(endringer.angre, 'Fikk ikke angret'),
       gjørOm: () => gå(endringer.gjørOm, 'Fikk ikke gjort om'),
       kanAngre,
@@ -107,6 +133,7 @@ export function Tiltaksdeler({ prosjektId }: { prosjektId: string }) {
   const [faste] = useState(() => ({
     onRedigert: (geometri: Geometri) => gjeldende.current.redigerGeometri(geometri),
     onFerdig: () => setRedigert(null),
+    onVelg: (id: string) => gjeldende.current.velg(id),
     onAngre: () => gjeldende.current.angre(),
     onGjørOm: () => gjeldende.current.gjørOm(),
   }))
@@ -129,8 +156,19 @@ export function Tiltaksdeler({ prosjektId }: { prosjektId: string }) {
 
   const onVerktøy = useCallback((nytt: Geometritype | null) => {
     setKartmelding(null)
-    if (nytt) setRedigert(null)
+    if (nytt) {
+      setRedigert(null)
+      setMåling(null)
+    }
     setVerktøy(nytt)
+  }, [])
+  const onMål = useCallback((ny: Måletype | null) => {
+    setKartmelding(null)
+    if (ny) {
+      setRedigert(null)
+      setVerktøy(null)
+    }
+    setMåling(ny)
   }, [])
   const onTegnet = useCallback((geometri: Geometri) => {
     setVerktøy(null)
@@ -155,6 +193,8 @@ export function Tiltaksdeler({ prosjektId }: { prosjektId: string }) {
         tiltaksdeler: iKartet,
         valgtTiltaksdel: valgtIKartet,
         verktøy,
+        måling,
+        onMål,
         kartmelding,
         redigering,
         senterPå,
@@ -165,9 +205,9 @@ export function Tiltaksdeler({ prosjektId }: { prosjektId: string }) {
         onVerktøy,
         onPåbegynt: setPåbegynt,
         onTegnet,
-        onVelgTiltaksdel: setValgtId,
+        onVelgTiltaksdel: faste.onVelg,
       }),
-      [iKartet, valgtIKartet, verktøy, kartmelding, redigering, senterPå, faste, kanAngre, kanGjøreOm, onVerktøy, onTegnet],
+      [iKartet, valgtIKartet, verktøy, måling, onMål, kartmelding, redigering, senterPå, faste, kanAngre, kanGjøreOm, onVerktøy, onTegnet],
     ),
   )
 
@@ -208,16 +248,23 @@ export function Tiltaksdeler({ prosjektId }: { prosjektId: string }) {
             </h2>
             {valgt ? (
               <SelectedTiltaksdel
-                // Feltene fylles på nytt når navnet endres, også av angre
-                key={JSON.stringify([valgt.id, valgt.navn, valgt.beskrivelse])}
+                key={valgt.id}
                 tiltaksdel={valgt}
+                tekster={kladd.tekster!}
+                ulagrede={kladd.endret}
+                onSkriv={kladd.skriv}
                 redigering={redigering}
                 låst={opptatt}
                 onRediger={rediger}
-                onLagre={(skjema) => endringer.endre(valgt.id, skjema)}
-                onSlett={() => {
+                onLagre={async () => {
+                  const sendt = kladd.tekster!
+                  await endringer.endre(valgt.id, fraTekster(sendt))
+                  kladd.erLagret(valgt.id, sendt)
+                }}
+                onSlett={async () => {
                   rediger(null)
-                  return endringer.slett(valgt.id)
+                  await endringer.slett(valgt.id)
+                  kladd.forkast(valgt.id)
                 }}
               />
             ) : (
@@ -239,7 +286,27 @@ export function Tiltaksdeler({ prosjektId }: { prosjektId: string }) {
           }}
         />
       )}
-      <LeaveWarning ulagret={opptatt} />
+      {bytteTil && (
+        <Modal tittel="Forkast endringene?" onLukk={() => setBytteTil(null)}>
+          <p>Det du har skrevet{valgt && ` om «${valgt.navn}»`}, er ikke lagret.</p>
+          <div className="flex gap-2">
+            <Button
+              variant="destructive"
+              onClick={() => {
+                kladd.forkast()
+                bytt(bytteTil)
+                setBytteTil(null)
+              }}
+            >
+              Forkast
+            </Button>
+            <Button variant="outline" onClick={() => setBytteTil(null)}>
+              Fortsett å redigere
+            </Button>
+          </div>
+        </Modal>
+      )}
+      <LeaveWarning tegning={opptatt} felter={ulagredeFelter} />
     </>
   )
 }

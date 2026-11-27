@@ -16,10 +16,27 @@ export const geometrinavn: Record<Geometritype, string> = { punkt: 'Punkt', linj
 export const tiltakstyper = { mur: 'Mur' }
 export type Tiltakstype = keyof typeof tiltakstyper
 
-export type TiltaksdelSkjema = { navn: string; beskrivelse: string | null }
-export type NyTiltaksdel = TiltaksdelSkjema & { tiltakstype: Tiltakstype; geometri: Geometri }
+/** Det brukeren selv har oppgitt. Aldri beregnet fra tegningen. */
+export type OppgitteFelter = {
+  oppgittLengde: number | null
+  oppgittHøyde: number | null
+  oppgittGrunnflate: number | null
+  murtype: string | null
+  materiale: string | null
+  /** Internt notat som aldri går ut av appen */
+  merknad: string | null
+}
+
+export type TiltaksdelSkjema = { navn: string; beskrivelse: string | null } & OppgitteFelter
+export type NyTiltaksdel = { navn: string; beskrivelse: string | null; tiltakstype: Tiltakstype; geometri: Geometri } &
+  Partial<OppgitteFelter>
 /** `opprettet` bestemmer plassen i listen */
-export type Tiltaksdel = NyTiltaksdel & { id: string; opprettet: string }
+export type Tiltaksdel = TiltaksdelSkjema & {
+  tiltakstype: Tiltakstype
+  geometri: Geometri
+  id: string
+  opprettet: string
+}
 
 const url = (prosjektId: string) => `/api/prosjekter/${prosjektId}/tiltaksdeler`
 
@@ -30,10 +47,8 @@ export const hentTiltaksdeler = async (prosjektId: string): Promise<Tiltaksdel[]
 export const opprettTiltaksdel = async (prosjektId: string, ny: NyTiltaksdel | Tiltaksdel): Promise<Tiltaksdel> =>
   (await kall(url(prosjektId), 'POST', ny)).json()
 
-export const endreTiltaksdel = async (
-  prosjektId: string,
-  { id, navn, beskrivelse, geometri }: Tiltaksdel,
-): Promise<Tiltaksdel> => (await kall(`${url(prosjektId)}/${id}`, 'PUT', { navn, beskrivelse, geometri })).json()
+export const endreTiltaksdel = async (prosjektId: string, del: Tiltaksdel): Promise<Tiltaksdel> =>
+  (await kall(`${url(prosjektId)}/${del.id}`, 'PUT', del)).json()
 
 export const slettTiltaksdel = async (prosjektId: string, id: string) => {
   await kall(`${url(prosjektId)}/${id}`, 'DELETE')
