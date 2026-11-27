@@ -3,7 +3,6 @@ import Projection from 'ol/proj/Projection'
 import WMTS from 'ol/source/WMTS'
 import WMTSTileGrid from 'ol/tilegrid/WMTS'
 import View from 'ol/View'
-import type { Kommune } from '@/kommune'
 
 // EUREF89 UTM sone 32, se docs/adr/0001-epsg-25832-i-hele-kjeden.md
 const utm32 = new Projection({ code: 'EPSG:25832', units: 'm' })
@@ -33,15 +32,17 @@ export function lagBakgrunnskart() {
   })
 }
 
-const startNivå = 11
-const fjernesteNivå = 5
+/** Fastlands-Norge i EPSG:25832: [vest, sør, øst, nord] */
+export const norge = [250000, 6420000, 1320000, 7980000]
+
+const fjernesteNivå = 2
 const nærmesteNivå = nivåer.length - 1
 
-export function lagKartvisning(kommune: Kommune) {
+export function lagKartvisning() {
   return new View({
     projection: utm32,
-    center: kommune.senter,
-    resolution: oppløsninger[startNivå],
+    center: [(norge[0] + norge[2]) / 2, (norge[1] + norge[3]) / 2],
+    resolution: oppløsninger[fjernesteNivå],
     maxResolution: oppløsninger[fjernesteNivå],
     minResolution: oppløsninger[nærmesteNivå],
   })

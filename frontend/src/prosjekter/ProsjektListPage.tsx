@@ -1,0 +1,56 @@
+import { useQuery } from '@tanstack/react-query'
+import { Link } from 'react-router'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { ServerStatus } from '@/status/ServerStatus'
+import { hentProsjekter } from './api'
+
+const dato = new Intl.DateTimeFormat('nb-NO', { dateStyle: 'long' })
+
+export function ProsjektListPage() {
+  const prosjekter = useQuery({ queryKey: ['prosjekter'], queryFn: hentProsjekter })
+
+  return (
+    <div className="mx-auto flex min-h-screen max-w-6xl flex-col gap-6 p-8">
+      <header className="flex items-center justify-between gap-4">
+        <h1 className="text-2xl font-semibold">Byggesøk</h1>
+        <Button asChild>
+          <Link to="/prosjekter/ny">Nytt prosjekt</Link>
+        </Button>
+      </header>
+
+      <main className="flex flex-col gap-4">
+        <h2 className="text-lg font-semibold">Prosjekter</h2>
+        {prosjekter.isPending && <p>Henter prosjekter …</p>}
+        {prosjekter.isError && <p role="alert">Får ikke hentet prosjektene</p>}
+        {prosjekter.data?.length === 0 && <p className="text-muted-foreground">Ingen prosjekter ennå.</p>}
+        <ul className="grid grid-cols-[repeat(auto-fill,minmax(18rem,1fr))] gap-4">
+          {prosjekter.data?.map((prosjekt) => (
+            <li key={prosjekt.id}>
+              <Link to={`/prosjekter/${prosjekt.id}`} className="block h-full rounded-xl">
+                <Card className="h-full hover:bg-muted/50">
+                  <CardHeader>
+                    <CardTitle className="break-words">
+                      <h3>{prosjekt.navn}</h3>
+                    </CardTitle>
+                    {prosjekt.kommunenummer && <CardDescription>Kommune {prosjekt.kommunenummer}</CardDescription>}
+                  </CardHeader>
+                  <CardContent className="flex flex-1 flex-col justify-between gap-3">
+                    {prosjekt.beskrivelse && <p className="line-clamp-3 break-words">{prosjekt.beskrivelse}</p>}
+                    <p className="mt-auto text-xs text-muted-foreground">
+                      Sist endret {dato.format(new Date(prosjekt.endret))}
+                    </p>
+                  </CardContent>
+                </Card>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </main>
+
+      <footer className="mt-auto text-xs text-muted-foreground">
+        <ServerStatus />
+      </footer>
+    </div>
+  )
+}

@@ -1,16 +1,14 @@
 using System.ComponentModel.DataAnnotations;
 using Byggesok.Api.Database;
-using Byggesok.Api.Kommune;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Options;
 
 namespace Byggesok.Api.Prosjekter;
 
 public record ProsjektSkjema([Required, MaxLength(200)] string Navn, string? Beskrivelse);
 
 public record ProsjektSvar(
-    Guid Id, string Navn, string? Beskrivelse, string Kommunenummer, DateTimeOffset Opprettet, DateTimeOffset Endret)
+    Guid Id, string Navn, string? Beskrivelse, string? Kommunenummer, DateTimeOffset Opprettet, DateTimeOffset Endret)
 {
     public static ProsjektSvar Fra(Prosjekt p) =>
         new(p.Id, p.Navn, p.Beskrivelse, p.Kommunenummer, p.Opprettet, p.Endret);
@@ -18,7 +16,7 @@ public record ProsjektSvar(
 
 [ApiController]
 [Route("api/prosjekter")]
-public class ProsjektController(ByggesokDbContext db, IOptions<KommuneSettings> kommune) : ControllerBase
+public class ProsjektController(ByggesokDbContext db) : ControllerBase
 {
     private static string? Rens(string? tekst) => string.IsNullOrWhiteSpace(tekst) ? null : tekst.Trim();
 
@@ -41,7 +39,6 @@ public class ProsjektController(ByggesokDbContext db, IOptions<KommuneSettings> 
         {
             Navn = skjema.Navn.Trim(),
             Beskrivelse = Rens(skjema.Beskrivelse),
-            Kommunenummer = kommune.Value.Nummer,
             Eier = "lokal",
             Opprettet = nå,
             Endret = nå,

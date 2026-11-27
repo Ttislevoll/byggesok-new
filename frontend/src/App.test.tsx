@@ -1,71 +1,102 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { MemoryRouter } from 'react-router'
 import { afterEach, expect, test, vi } from 'vitest'
-import { ProsjektPanel } from './ProsjektPanel'
+import App from './App'
+
+// OpenLayers trenger en ekte nettleser
+vi.mock('@/map/MapView', () => ({ MapView: () => null }))
 
 afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()
 })
 
-type Prosjekt = { id: string; navn: string; beskrivelse: string | null; kommunenummer: string }
+type Prosjekt = {
+  id: string
+  navn: string
+  beskrivelse: string | null
+  kommunenummer: string | null
+  endret: string
+}
 
 /** Simulert /api/prosjekter som holder prosjektene i minnet. */
-function vis(prosjekter: Prosjekt[] = [], feilVedLagring: boolean | (() => boolean) = false) {
+function vis(sti = '/', prosjekter: Prosjekt[] = [], feilVedLagring = false) {
   vi.stubGlobal('fetch', async (url: string, valg: RequestInit = {}) => {
+    if (url === '/api/status') return Response.json({ database: true, postgisVersjon: '3.4.2' })
     const id = url.split('/')[3]
     const metode = valg.method ?? 'GET'
     if (metode === 'GET') return Response.json(prosjekter)
-    if (typeof feilVedLagring === 'function' ? feilVedLagring() : feilVedLagring) return new Response(null, { status: 500 })
+    if (feilVedLagring) return new Response(null, { status: 500 })
     if (metode === 'DELETE') {
       prosjekter = prosjekter.filter((p) => p.id !== id)
       return new Response(null, { status: 204 })
     }
     const skjema = JSON.parse(valg.body as string)
-    const prosjekt = { id: id ?? 'ny', kommunenummer: '4627', ...skjema }
+    const prosjekt = { id: id ?? '2', kommunenummer: null, endret: '2026-11-27T12:00:00Z', ...skjema }
     prosjekter = [prosjekt, ...prosjekter.filter((p) => p.id !== prosjekt.id)]
     return Response.json(prosjekt, { status: id ? 200 : 201 })
   })
   const klient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   render(
     <QueryClientProvider client={klient}>
-      <ProsjektPanel />
+      <MemoryRouter initialEntries={[sti]}>
+        <App />
+      </MemoryRouter>
     </QueryClientProvider>,
   )
 }
 
-const mur: Prosjekt = { id: '1', navn: 'Mur mot veien', beskrivelse: 'Støttemur', kommunenummer: '4627' }
+const mur: Prosjekt = {
+  id: '1',
+  navn: 'Mur mot veien',
+  beskrivelse: 'Støttemur',
+  kommunenummer: '4627',
+  endret: '2026-11-26T12:00:00Z',
+}
 
 const skriv = (felt: string, verdi: string) =>
   fireEvent.change(screen.getByLabelText(felt), { target: { value: verdi } })
 const trykk = (knapp: string) => fireEvent.click(screen.getByRole('button', { name: knapp }))
+const følg = (lenke: string | RegExp) => fireEvent.click(screen.getByRole('link', { name: lenke }))
 const overskrift = (navn: string) => screen.findByRole('heading', { name: navn })
+
+test('forsiden viser prosjektene som kort', async () => {
+  vis('/', [mur])
+
+  expect(await overskrift('Mur mot veien')).toBeTruthy()
+  expect(screen.getByText('Støttemur')).toBeTruthy()
+  expect(screen.getByText('Kommune 4627')).toBeTruthy()
+  expect(screen.getByText('Sist endret 26. november 2026')).toBeTruthy()
+})
 
 test('et nytt prosjekt åpnes når det er opprettet', async () => {
   vis()
 
+  følg('Nytt prosjekt')
   skriv('Navn', 'Ny mur')
   skriv('Beskrivelse', 'Langs eiendomsgrensen')
   trykk('Opprett prosjekt')
 
   expect(await overskrift('Ny mur')).toBeTruthy()
   expect(screen.getByText('Langs eiendomsgrensen')).toBeTruthy()
+  expect(screen.queryByText(/^Kommune/)).toBeNull()
 })
 
-test('et lagret prosjekt kan åpnes og lukkes', async () => {
-  vis([mur])
+test('et kort åpner prosjektet, og man kan gå tilbake til forsiden', async () => {
+  vis('/', [mur])
+  await overskrift('Mur mot veien')
 
-  fireEvent.click(await screen.findByRole('button', { name: 'Mur mot veien' }))
-  expect(await overskrift('Mur mot veien')).toBeTruthy()
-  expect(screen.getByText('Kommune 4627')).toBeTruthy()
+  følg(/Mur mot veien/)
+  expect(screen.getByRole('button', { name: 'Endre' })).toBeTruthy()
 
-  trykk('Lukk')
-  expect(screen.getByRole('button', { name: 'Opprett prosjekt' })).toBeTruthy()
+  følg('Alle prosjekter')
+  expect(screen.getByRole('link', { name: 'Nytt prosjekt' })).toBeTruthy()
 })
 
 test('navnet på et åpent prosjekt kan endres', async () => {
-  vis([mur])
-  fireEvent.click(await screen.findByRole('button', { name: 'Mur mot veien' }))
+  vis('/prosjekter/1', [mur])
+  await overskrift('Mur mot veien')
 
   trykk('Endre')
   skriv('Navn', 'Mur mot naboen')
@@ -76,8 +107,8 @@ test('navnet på et åpent prosjekt kan endres', async () => {
 })
 
 test('et prosjekt slettes først etter bekreftelse', async () => {
-  vis([mur])
-  fireEvent.click(await screen.findByRole('button', { name: 'Mur mot veien' }))
+  vis('/prosjekter/1', [mur])
+  await overskrift('Mur mot veien')
 
   trykk('Slett')
   trykk('Avbryt')
@@ -88,8 +119,8 @@ test('et prosjekt slettes først etter bekreftelse', async () => {
   expect(await screen.findByText('Ingen prosjekter ennå.')).toBeTruthy()
 })
 
-test('sier fra når prosjektet ikke blir lagret', async () => {
-  vis([], true)
+test('sier fra når prosjektet ikke blir lagret, og beholder teksten', async () => {
+  vis('/prosjekter/ny', [], true)
 
   skriv('Navn', 'Ny mur')
   trykk('Opprett prosjekt')
@@ -98,30 +129,8 @@ test('sier fra når prosjektet ikke blir lagret', async () => {
   expect(screen.getByLabelText<HTMLInputElement>('Navn').value).toBe('Ny mur')
 })
 
-test('teksten beholdes når det andre prosjektet ikke blir lagret', async () => {
-  let nede = false
-  vis([], () => nede)
-  skriv('Navn', 'Første')
-  trykk('Opprett prosjekt')
-  await overskrift('Første')
-  trykk('Lukk')
+test('sier fra når prosjektet ikke finnes', async () => {
+  vis('/prosjekter/ukjent', [mur])
 
-  nede = true
-  skriv('Navn', 'Andre')
-  trykk('Opprett prosjekt')
-
-  expect(await screen.findByRole('alert')).toBeTruthy()
-  expect(screen.getByLabelText<HTMLInputElement>('Navn').value).toBe('Andre')
-})
-
-test('en gammel feilmelding forsvinner når et annet prosjekt åpnes', async () => {
-  vis([mur], true)
-  skriv('Navn', 'Ny mur')
-  trykk('Opprett prosjekt')
-  await screen.findByRole('alert')
-
-  trykk('Mur mot veien')
-  trykk('Lukk')
-
-  expect(screen.queryByRole('alert')).toBeNull()
+  expect((await screen.findByText('Prosjektet finnes ikke')).getAttribute('role')).toBe('alert')
 })

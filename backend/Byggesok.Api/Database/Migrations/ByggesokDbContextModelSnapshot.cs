@@ -40,7 +40,6 @@ namespace Byggesok.Api.Database.Migrations
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("Kommunenummer")
-                        .IsRequired()
                         .HasColumnType("text");
 
                     b.Property<string>("Navn")

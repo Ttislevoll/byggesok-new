@@ -1,6 +1,5 @@
 import { expect, test } from 'vitest'
-import type { Kommune } from '@/kommune'
-import { lagBakgrunnskart, lagKartvisning } from './mapSetup'
+import { lagBakgrunnskart, lagKartvisning, norge } from './mapSetup'
 
 // Forventede verdier er regnet ut for hånd fra Kartverkets WMTSCapabilities for utm32n:
 // øvre venstre hjørne (-2000000, 9045984), og flisbredde 1354 m på nivå 12.
@@ -13,17 +12,18 @@ test('henter riktig flis fra Kartverket for et punkt i UTM 32', () => {
   expect(kilde.getProjection()!.getCode()).toBe('EPSG:25832')
 })
 
-// Samme senter som i backend/Byggesok.Api/appsettings.json
-const askøy: Kommune = { nummer: '4627', navn: 'Askøy', senter: [284065, 6714636] }
+// Ytterpunkter på fastlandet, regnet om til EPSG:25832
+test.each([
+  ['Lindesnes', 384683, 6428148],
+  ['Utvær', 257053, 6775597],
+  ['Nordkapp', 1097603, 7979904],
+  ['Vardø', 1315029, 7957959],
+])('startutsnittet tar med %s', (_, øst, nord) => {
+  const [vest, sør, østgrense, nordgrense] = norge
 
-// Avgrensningsboks for kommune 4627 fra ws.geonorge.no/kommuneinfo
-test('starter over Askøy i EPSG:25832', () => {
-  const visning = lagKartvisning(askøy)
-  const [øst, nord] = visning.getCenter()!
-
-  expect(visning.getProjection().getCode()).toBe('EPSG:25832')
-  expect(øst).toBeGreaterThan(275610)
-  expect(øst).toBeLessThan(295162)
-  expect(nord).toBeGreaterThan(6700066)
-  expect(nord).toBeLessThan(6728790)
+  expect(lagKartvisning().getProjection().getCode()).toBe('EPSG:25832')
+  expect(øst).toBeGreaterThan(vest)
+  expect(øst).toBeLessThan(østgrense)
+  expect(nord).toBeGreaterThan(sør)
+  expect(nord).toBeLessThan(nordgrense)
 })

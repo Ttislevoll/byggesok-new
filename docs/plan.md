@@ -4,13 +4,14 @@ Kravene står i [desc.md](../desc.md), begrepene i [GLOSSARY.md](../GLOSSARY.md)
 
 ## Milepæl 1
 
-En fungerende webapp med kart, eiendomssøk, tegneverktøy, beregning og prosjektlagring for mur i Askøy (4627).
+En fungerende webapp med kart, eiendomssøk, tegneverktøy, beregning og prosjektlagring for mur i hele Norge. Askøy (4627) er første kommune med plandokumenter.
 
 ### Avgrensning
 
 - Én bruker, lokalt, uten innlogging. Prosjektet får et eierfelt, så innlogging kan komme senere.
 - Mur er eneste tiltakstype. Tegneverktøy og datamodell er generelle.
-- Kommunen er en innstilling, ikke hardkodet. Et prosjekt hører til én kommune.
+- Kart, søk og prosjekter dekker hele landet. Bare opplastingen av plandokumenter (PDF) begynner med Askøy alene.
+- Et prosjekt hører til én kommune, bestemt av den første eiendommen. Frem til da har det ingen.
 - «Analyser tiltak» viser at analyse ikke er tilgjengelig, og at ingenting er kontrollert.
 - Ikke med: analyse, AI, rapporter, flyfoto, satellittbilde og ortofoto, utrulling.
 
@@ -56,6 +57,14 @@ frontend/src/
 
 ### Skjermbilde
 
+| Side | Innhold |
+|---|---|
+| `/` | Alle prosjekter som kort, sist endrede først, og «Nytt prosjekt» |
+| `/prosjekter/ny` | Kartvisningen over hele Norge med skjema for nytt prosjekt |
+| `/prosjekter/{id}` | Kartvisningen med prosjektet |
+
+Kartvisningen har tre kolonner:
+
 | Venstre | Midten | Høyre |
 |---|---|---|
 | Prosjektinfo, eiendomssøk, tiltakstype, liste over tiltaksdeler, kartlag | Kart, tegneverktøy, måling, zoom | Valgt tiltaksdel, geometri, redigering, plass for analyseresultater, «Analyser tiltak» |
@@ -67,7 +76,7 @@ Norsk grensesnitt for store PC-skjermer.
 | Behov | Kilde | Status |
 |---|---|---|
 | Bakgrunnskart | Kartverket WMTS, `utm32n` | Capabilities sjekket |
-| Adressesøk | `ws.geonorge.no/adresser/v1` | Svarer for 4627 |
+| Adressesøk | `ws.geonorge.no/adresser/v1` | Svarer for hele landet |
 | Teiggrenser | `ws.geonorge.no/eiendom/v1` | Svarer for 4627, innholdet ikke kontrollert |
 | Eiendom fra klikk og tegning | `eiendom/v1/punkt/omrader` | Brukt i gammel demo |
 | Reguleringsplan og kommuneplan | DiBK NAP WMS | Brukt i gammel demo, ikke sjekket for Askøy |
@@ -78,8 +87,8 @@ Hvert trinn avsluttes med noe du kan prøve, og testene skal være grønne.
 | # | Trinn | Ferdig når |
 |---|---|---|
 | 1 | **Grunnmur**: prosjektstruktur, PostGIS (`sudo apt install postgresql-16-postgis-3`), databaser for utvikling og test, hemmeligheter utenfor git | Frontend henter svar fra backend, og backend bekrefter PostGIS |
-| 2 | **Kart**: tre kolonner, Kartverkets kart i 25832 over Askøy, zoom og panorering | Du kan navigere i kartet og se koordinater |
-| 3 | **Prosjekter**: opprette, liste, åpne, endre navn, slette | Et prosjekt overlever omstart |
+| 2 | **Kart**: tre kolonner, Kartverkets kart i 25832 over hele Norge, zoom og panorering | Du kan navigere i kartet og se koordinater |
+| 3 | **Prosjekter**: forside med prosjektkort, opprette, åpne, endre navn, slette | Et prosjekt overlever omstart |
 | 4 | **Eiendomssøk**: adresse og gnr/bnr, treffliste, zoom, teiggrense, eiendomsinfo, legg til i prosjekt | En ekte eiendom på Askøy ligger lagret med teigkopi |
 | 5 | **Eiendom fra kart**: klikk på teig, flere eiendommer, oppdater teigkopi | Prosjektet har flere eiendommer valgt fra kartet |
 | 6 | **Tegning**: punkt, linje, polygon, navn, tiltakstype mur, lagring med varsel om ulagrede endringer | Tegningen åpnes igjen med identiske koordinater (testet) |
@@ -91,6 +100,9 @@ Hvert trinn avsluttes med noe du kan prøve, og testene skal være grønne.
 
 ### Avklaringer for trinn 4
 
+- Søket dekker hele landet. Adressefeltet kommer på siden for nytt prosjekt og på prosjektsiden.
+- Den første eiendommen setter prosjektets kommunenummer. Eiendommer fra andre kommuner avvises.
+- Prosjektkortene viser kommune og adresser når eiendommer kan lagres.
 - Eiendomsinfo er gnr, bnr, eventuelt festenr og seksjonsnr, adresse og kildens nøyaktighetsopplysninger. Hva kilden faktisk leverer, må kontrolleres først.
 - En eiendom kan fjernes fra prosjektet.
 - Alle teigene til en eiendom lagres, hver som sin egen teigkopi.

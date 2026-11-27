@@ -2,7 +2,9 @@ export type Prosjekt = {
   id: string
   navn: string
   beskrivelse: string | null
-  kommunenummer: string
+  /** Tomt til prosjektet har fått en eiendom */
+  kommunenummer: string | null
+  endret: string
 }
 
 export type ProsjektSkjema = Pick<Prosjekt, 'navn' | 'beskrivelse'>

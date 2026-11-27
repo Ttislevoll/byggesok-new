@@ -5,7 +5,7 @@ Fagverktøy for ansvarlig søker i norske byggesaker: kartlegging og forberedels
 ## Language
 
 **Prosjekt**:
-Ett arbeid for ansvarlig søker, som samler de berørte eiendommene og tiltaksdelene.
+Ett arbeid for ansvarlig søker, som samler de berørte eiendommene og tiltaksdelene. Hører til én kommune, bestemt av den første eiendommen.
 _Avoid_: Sak, søknad
 
 **Eiendom**:

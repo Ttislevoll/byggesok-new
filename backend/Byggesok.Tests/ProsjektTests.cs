@@ -18,7 +18,7 @@ public class ProsjektTests(TestApp app) : IClassFixture<TestApp>
 
         Assert.Equal("Mur mot veien", lest!.Navn);
         Assert.Equal("Støttemur", lest.Beskrivelse);
-        Assert.Equal("4627", lest.Kommunenummer);
+        Assert.Null(lest.Kommunenummer);
     }
 
     [Fact]
@@ -96,23 +96,11 @@ public class ProsjektTests(TestApp app) : IClassFixture<TestApp>
         Assert.Equal(HttpStatusCode.NotFound, (await klient.DeleteAsync(url)).StatusCode);
     }
 
-    [Fact]
-    public async Task Kommunen_hentes_fra_innstillingene()
-    {
-        var kommune = await app.CreateClient().GetFromJsonAsync<Kommune>("/api/kommune");
-
-        Assert.Equal("4627", kommune!.Nummer);
-        Assert.Equal("Askøy", kommune.Navn);
-        Assert.Equal([284065, 6714636], kommune.Senter);
-    }
-
     private static async Task<Prosjekt> Opprett(HttpClient klient, string navn)
     {
         var svar = await klient.PostAsJsonAsync("/api/prosjekter", new { navn });
         return (await svar.Content.ReadFromJsonAsync<Prosjekt>())!;
     }
 
-    private record Kommune(string Nummer, string Navn, double[] Senter);
-
-    private record Prosjekt(Guid Id, string Navn, string? Beskrivelse, string Kommunenummer);
+    private record Prosjekt(Guid Id, string Navn, string? Beskrivelse, string? Kommunenummer);
 }
