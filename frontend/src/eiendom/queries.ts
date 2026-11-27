@@ -1,5 +1,5 @@
-import { skipToken, useQuery } from '@tanstack/react-query'
-import { hentKommuner, hentOppslag, matrikkeltekst, type Matrikkel } from './api'
+import { queryOptions, skipToken, useQuery } from '@tanstack/react-query'
+import { hentEiendommer, hentKommuner, hentOppslag, matrikkeltekst, type Matrikkel } from './api'
 
 export const useKommuner = () => useQuery({ queryKey: ['kommuner'], queryFn: hentKommuner, staleTime: Infinity })
 
@@ -13,4 +13,5 @@ export const oppslagsvalg = (matrikkel: Matrikkel) => ({
 export const useOppslag = (matrikkel: Matrikkel | null) =>
   useQuery(matrikkel ? oppslagsvalg(matrikkel) : { queryKey: ['oppslag', null], queryFn: skipToken })
 
-export const tilleggsnøkkel = ['legg-til-eiendom']
+export const eiendomsvalg = (prosjektId: string) =>
+  queryOptions({ queryKey: ['eiendommer', prosjektId], queryFn: () => hentEiendommer(prosjektId) })

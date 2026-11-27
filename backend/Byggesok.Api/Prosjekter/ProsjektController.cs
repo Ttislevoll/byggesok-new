@@ -8,15 +8,10 @@ namespace Byggesok.Api.Prosjekter;
 
 public record ProsjektSkjema([Required, MaxLength(200)] string Navn, string? Beskrivelse);
 
-public record NyttProsjekt(
-    [Required, MaxLength(200)] string Navn, string? Beskrivelse, IReadOnlyList<NyEiendom>? Eiendommer);
-
 [ApiController]
 [Route("api/prosjekter")]
-public class ProsjektController(ByggesokDbContext db, ProsjektEiendomService eiendommer) : ControllerBase
+public class ProsjektController(ByggesokDbContext db) : ControllerBase
 {
-    private static string? Rens(string? tekst) => string.IsNullOrWhiteSpace(tekst) ? null : tekst.Trim();
-
     [HttpGet]
     public async Task<IReadOnlyList<ProsjektSvar>> Liste(CancellationToken ct)
     {
@@ -29,23 +24,17 @@ public class ProsjektController(ByggesokDbContext db, ProsjektEiendomService eie
         await Finn(id, ct) is { } prosjekt ? ProsjektSvar.Fra(prosjekt) : NotFound();
 
     [HttpPost]
-    public async Task<ActionResult<ProsjektSvar>> Opprett(NyttProsjekt skjema, CancellationToken ct)
+    public async Task<ActionResult<ProsjektSvar>> Opprett(ProsjektSkjema skjema, CancellationToken ct)
     {
         var nå = DateTimeOffset.UtcNow;
         var prosjekt = new Prosjekt
         {
             Navn = skjema.Navn.Trim(),
-            Beskrivelse = Rens(skjema.Beskrivelse),
+            Beskrivelse = FreeText.Rens(skjema.Beskrivelse),
             Eier = "lokal",
             Opprettet = nå,
             Endret = nå,
         };
-        foreach (var ny in skjema.Eiendommer ?? [])
-        {
-            // Svikter én, opprettes heller ikke prosjektet
-            var (_, avslag) = await eiendommer.LeggTil(prosjekt, ny, ct);
-            if (avslag is not null) return Problem(statusCode: avslag.Status, title: avslag.Melding);
-        }
         db.Prosjekter.Add(prosjekt);
         await db.SaveChangesAsync(ct);
         return CreatedAtAction(nameof(Hent), new { id = prosjekt.Id }, ProsjektSvar.Fra(prosjekt));
@@ -57,7 +46,7 @@ public class ProsjektController(ByggesokDbContext db, ProsjektEiendomService eie
         if (await Finn(id, ct) is not { } prosjekt) return NotFound();
 
         prosjekt.Navn = skjema.Navn.Trim();
-        prosjekt.Beskrivelse = Rens(skjema.Beskrivelse);
+        prosjekt.Beskrivelse = FreeText.Rens(skjema.Beskrivelse);
         prosjekt.Endret = DateTimeOffset.UtcNow;
         await db.SaveChangesAsync(ct);
         return ProsjektSvar.Fra(prosjekt);

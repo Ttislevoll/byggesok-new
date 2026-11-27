@@ -23,5 +23,11 @@ public class ByggesokDbContext(DbContextOptions<ByggesokDbContext> options) : Db
         var teig = modelBuilder.Entity<Teigkopi>();
         teig.ToTable("Teigkopier");
         teig.Property(t => t.Geometri).HasColumnType("geometry(Polygon, 25832)");
+
+        var tiltaksdel = modelBuilder.Entity<Tiltaksdel>();
+        tiltaksdel.ToTable("Tiltaksdeler");
+        tiltaksdel.Property(t => t.Navn).HasMaxLength(200);
+        tiltaksdel.Property(t => t.Geometri).HasColumnType("geometry(Geometry, 25832)");
+        tiltaksdel.HasOne<Prosjekt>().WithMany().HasForeignKey(t => t.ProsjektId);
     }
 }

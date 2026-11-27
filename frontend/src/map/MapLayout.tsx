@@ -2,12 +2,13 @@ import { ArrowLeft } from 'lucide-react'
 import { useState } from 'react'
 import { Link, Outlet } from 'react-router'
 import { ServerStatus } from '@/status/ServerStatus'
-import { ingenting, MapContentContext } from './mapContent'
+import { ingenting, MapContentContext, RightColumnContext } from './mapContent'
 import { MapView } from './MapView'
 
 /** Tre kolonner med kartet i midten. Kartet beholdes når man går mellom sidene som deler det. */
 export function MapLayout() {
   const [innhold, setInnhold] = useState(ingenting)
+  const [høyre, setHøyre] = useState<HTMLElement | null>(null)
 
   return (
     <div className="grid h-full grid-cols-[20rem_minmax(0,1fr)_22rem] grid-rows-[minmax(0,1fr)]">
@@ -17,7 +18,9 @@ export function MapLayout() {
           Alle prosjekter
         </Link>
         <MapContentContext value={setInnhold}>
-          <Outlet />
+          <RightColumnContext value={høyre}>
+            <Outlet />
+          </RightColumnContext>
         </MapContentContext>
         <footer className="mt-auto text-xs text-muted-foreground">
           <ServerStatus />
@@ -26,10 +29,10 @@ export function MapLayout() {
       <main className="min-h-0">
         <MapView {...innhold} />
       </main>
-      <aside className="overflow-y-auto border-l bg-neutral-200 p-4 [--muted-foreground:var(--color-neutral-600)]">
-        <h2 className="mb-2 font-semibold">Valgt tiltaksdel</h2>
-        <p className="text-sm text-muted-foreground">Ingen tiltaksdel er valgt.</p>
-      </aside>
+      <aside
+        ref={setHøyre}
+        className="overflow-y-auto border-l bg-neutral-200 p-4 [--muted-foreground:var(--color-neutral-600)] [&_input]:bg-background [&_textarea]:bg-background"
+      />
     </div>
   )
 }

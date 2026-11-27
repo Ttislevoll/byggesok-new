@@ -1,0 +1,135 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
+
+namespace Byggesok.Tests;
+
+public class TiltaksdelTests(TestApp app) : IClassFixture<TestApp>
+{
+    // Flere desimaler enn kartet noen gang gir, så avrunding ville synes
+    private const string Punkt = """{"type":"punkt","koordinater":[291074.42123456785,6704324.160987654]}""";
+    private const string Linje =
+        """{"type":"linje","koordinater":[[291074.42123456785,6704324.160987654],[291067.2900000001,6704319.66],[291061.8,6704330.270000003]]}""";
+    private const string Flate =
+        """{"type":"flate","koordinater":[[[291074.42123456785,6704324.160987654],[291067.29,6704319.66],[291061.8,6704330.27],[291074.42123456785,6704324.160987654]]]}""";
+
+    [Theory]
+    [InlineData(Punkt)]
+    [InlineData(Linje)]
+    [InlineData(Flate)]
+    public async Task Tegningen_åpnes_igjen_med_identiske_koordinater(string geometri)
+    {
+        var url = await NyttProsjekt(app.CreateClient());
+        var svar = await Lagre(app.CreateClient(), url, geometri);
+        Assert.Equal(HttpStatusCode.Created, svar.StatusCode);
+
+        await using var etterOmstart = new TestApp();
+        var lest = await etterOmstart.CreateClient().GetFromJsonAsync<JsonElement>(url);
+
+        var del = Assert.Single(lest.EnumerateArray());
+        var sendt = JsonDocument.Parse(geometri).RootElement;
+        var mottatt = del.GetProperty("geometri");
+        Assert.Equal(sendt.GetProperty("type").GetString(), mottatt.GetProperty("type").GetString());
+        Assert.Equal(Tall(sendt.GetProperty("koordinater")), Tall(mottatt.GetProperty("koordinater")));
+        Assert.Equal("Mur 1", del.GetProperty("navn").GetString());
+        Assert.Equal("mur", del.GetProperty("tiltakstype").GetString());
+    }
+
+    [Theory]
+    // Sløyfe
+    [InlineData("""{"type":"flate","koordinater":[[[0,0],[10,10],[10,0],[0,10],[0,0]]]}""")]
+    // Hull
+    [InlineData("""{"type":"flate","koordinater":[[[0,0],[10,0],[10,10],[0,0]],[[6,2],[8,2],[8,4],[6,2]]]}""")]
+    // Ikke lukket
+    [InlineData("""{"type":"flate","koordinater":[[[0,0],[10,0],[10,10],[0,10]]]}""")]
+    [InlineData("""{"type":"flate","koordinater":[[]]}""")]
+    [InlineData("""{"type":"linje","koordinater":[[0,0]]}""")]
+    [InlineData("""{"type":"linje","koordinater":[[0,0],[0,0]]}""")]
+    [InlineData("""{"type":"punkt","koordinater":[0]}""")]
+    [InlineData("""{"type":"punkt","koordinater":"her"}""")]
+    [InlineData("""{"type":"sirkel","koordinater":[0,0]}""")]
+    public async Task Ugyldig_geometri_avvises(string geometri)
+    {
+        var klient = app.CreateClient();
+        var url = await NyttProsjekt(klient);
+
+        var svar = await Lagre(klient, url, geometri);
+
+        Assert.Equal(HttpStatusCode.BadRequest, svar.StatusCode);
+        Assert.Empty((await klient.GetFromJsonAsync<JsonElement>(url)).EnumerateArray());
+    }
+
+    [Theory]
+    [InlineData("", "mur")]
+    [InlineData("Mur 1", "garasje")]
+    public async Task Navn_kreves_og_mur_er_eneste_tiltakstype(string navn, string tiltakstype)
+    {
+        var klient = app.CreateClient();
+        var url = await NyttProsjekt(klient);
+
+        var svar = await Lagre(klient, url, Punkt, navn, tiltakstype);
+
+        Assert.Equal(HttpStatusCode.BadRequest, svar.StatusCode);
+    }
+
+    [Fact]
+    public async Task Navn_og_beskrivelse_kan_endres_og_geometrien_står()
+    {
+        var klient = app.CreateClient();
+        var url = await NyttProsjekt(klient);
+        var id = await Id(await Lagre(klient, url, Linje));
+
+        var svar = await klient.PutAsJsonAsync($"{url}/{id}", new { navn = " Nordmuren ", beskrivelse = "Granitt" });
+        Assert.Equal(HttpStatusCode.OK, svar.StatusCode);
+
+        var del = (await klient.GetFromJsonAsync<JsonElement>(url))[0];
+        Assert.Equal("Nordmuren", del.GetProperty("navn").GetString());
+        Assert.Equal("Granitt", del.GetProperty("beskrivelse").GetString());
+        Assert.Equal("linje", del.GetProperty("geometri").GetProperty("type").GetString());
+    }
+
+    [Fact]
+    public async Task En_tiltaksdel_kan_slettes_men_bare_gjennom_sitt_eget_prosjekt()
+    {
+        var klient = app.CreateClient();
+        var url = await NyttProsjekt(klient);
+        var annet = await NyttProsjekt(klient);
+        var id = await Id(await Lagre(klient, url, Punkt));
+
+        Assert.Equal(HttpStatusCode.NotFound, (await klient.DeleteAsync($"{annet}/{id}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await klient.DeleteAsync($"{url}/{id}")).StatusCode);
+        Assert.Empty((await klient.GetFromJsonAsync<JsonElement>(url)).EnumerateArray());
+    }
+
+    [Fact]
+    public async Task Et_prosjekt_med_tiltaksdeler_kan_slettes()
+    {
+        var klient = app.CreateClient();
+        var url = await NyttProsjekt(klient);
+        await Lagre(klient, url, Punkt);
+
+        var svar = await klient.DeleteAsync(url.Replace("/tiltaksdeler", ""));
+
+        Assert.Equal(HttpStatusCode.NoContent, svar.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await klient.GetAsync(url)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await Lagre(klient, url, Punkt)).StatusCode);
+    }
+
+    private static async Task<string> NyttProsjekt(HttpClient klient)
+    {
+        var svar = await klient.PostAsJsonAsync("/api/prosjekter", new { navn = "Mur" });
+        return $"/api/prosjekter/{await Id(svar)}/tiltaksdeler";
+    }
+
+    private static async Task<string> Id(HttpResponseMessage svar) =>
+        (await svar.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetString()!;
+
+    private static Task<HttpResponseMessage> Lagre(
+        HttpClient klient, string url, string geometri, string navn = "Mur 1", string tiltakstype = "mur") =>
+        klient.PostAsJsonAsync(url, new { navn, tiltakstype, geometri = JsonDocument.Parse(geometri).RootElement });
+
+    private static List<double> Tall(JsonElement verdi) =>
+        verdi.ValueKind == JsonValueKind.Number
+            ? [verdi.GetDouble()]
+            : verdi.EnumerateArray().SelectMany(Tall).ToList();
+}

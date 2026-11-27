@@ -143,6 +143,44 @@ namespace Byggesok.Api.Database.Migrations
                     b.ToTable("ProsjektEiendommer", (string)null);
                 });
 
+            modelBuilder.Entity("Byggesok.Api.Prosjekter.Tiltaksdel", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Beskrivelse")
+                        .HasColumnType("text");
+
+                    b.Property<DateTimeOffset>("Endret")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Geometry>("Geometri")
+                        .IsRequired()
+                        .HasColumnType("geometry(Geometry, 25832)");
+
+                    b.Property<string>("Navn")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<DateTimeOffset>("Opprettet")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("ProsjektId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Tiltakstype")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProsjektId");
+
+                    b.ToTable("Tiltaksdeler", (string)null);
+                });
+
             modelBuilder.Entity("Byggesok.Api.Eiendom.Teigkopi", b =>
                 {
                     b.HasOne("Byggesok.Api.Prosjekter.ProsjektEiendom", null)
@@ -156,6 +194,15 @@ namespace Byggesok.Api.Database.Migrations
                 {
                     b.HasOne("Byggesok.Api.Prosjekter.Prosjekt", null)
                         .WithMany("Eiendommer")
+                        .HasForeignKey("ProsjektId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Byggesok.Api.Prosjekter.Tiltaksdel", b =>
+                {
+                    b.HasOne("Byggesok.Api.Prosjekter.Prosjekt", null)
+                        .WithMany()
                         .HasForeignKey("ProsjektId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();

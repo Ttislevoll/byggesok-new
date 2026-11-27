@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
-import { MemoryRouter } from 'react-router'
+import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, expect, test, vi } from 'vitest'
 import App from '@/App'
 import type { MapContent } from '@/map/mapContent'
@@ -57,6 +57,7 @@ function vis(
     const metode = valg.method ?? 'GET'
     kall.push({ metode, url, innhold: valg.body && JSON.parse(valg.body as string) })
     if (url === '/api/status') return Response.json({ database: true, postgisVersjon: '3.4.2' })
+    if (url.endsWith('/tiltaksdeler')) return Response.json([])
     if (url === '/api/kommuner')
       return Response.json([{ kommunenummer: '4627', kommunenavn: 'Askøy', fylkesnavn: 'Vestland' }])
     if (url.startsWith('/api/eiendommer/adresser'))
@@ -91,9 +92,7 @@ function vis(
   const klient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   render(
     <QueryClientProvider client={klient}>
-      <MemoryRouter initialEntries={[sti]}>
-        <App />
-      </MemoryRouter>
+      <RouterProvider router={createMemoryRouter([{ path: '*', element: <App /> }], { initialEntries: [sti] })} />
     </QueryClientProvider>,
   )
   return kall
@@ -134,7 +133,8 @@ test('et valgt adresseforslag forhåndsvises og lagres først med «Legg til»',
 })
 
 test('søker ikke før det er skrevet tre tegn, og viser totalt antall treff', async () => {
-  const kall = vis('/prosjekter/ny')
+  const kall = vis('/prosjekter/1')
+  await screen.findByText('Ingen eiendommer ennå.')
   const felt = søkefelt()
 
   fireEvent.change(felt, { target: { value: 'Kl' } })
@@ -145,15 +145,17 @@ test('søker ikke før det er skrevet tre tegn, og viser totalt antall treff', a
   expect(await screen.findByText('Viser 1 av 448 treff. Skriv mer for å avgrense.')).toBeTruthy()
 })
 
-test('søket har ett felt, uten kommunevelger og matrikkelfelter', () => {
-  vis('/prosjekter/ny')
+test('søket har ett felt, uten kommunevelger og matrikkelfelter', async () => {
+  vis('/prosjekter/1')
+  await screen.findByText('Ingen eiendommer ennå.')
 
   expect(screen.getByRole('combobox', { name: 'Adresse eller gnr/bnr' })).toBeTruthy()
   for (const navn of ['Kommune', 'Gnr', 'Bnr', 'Festenr']) expect(screen.queryByLabelText(navn)).toBeNull()
 })
 
 test('viser merknaden og eiendommer uten adresse i trefflisten', async () => {
-  vis('/prosjekter/ny', { merknad: 'Eiendommer uten adresse vises ikke her.', utenAdresse: true })
+  vis('/prosjekter/1', { merknad: 'Eiendommer uten adresse vises ikke her.', utenAdresse: true })
+  await screen.findByText('Ingen eiendommer ennå.')
 
   søk('8/900')
 
@@ -265,43 +267,6 @@ test('hover fremhever begge veier mellom listen og kartet', async () => {
 
   trykk('hold over første i kartet')
   expect(rad.closest('li')!.dataset.fremhevet).toBe('true')
-})
-
-test('nytt prosjekt samler eiendommer, som kan fjernes og følger med ved opprettelse', async () => {
-  const kall = vis('/prosjekter/ny')
-  søk('Kleppev')
-  await treffet()
-  trykk('Legg til')
-  await screen.findByRole('button', { name: /^4627-8\/900/ })
-  expect(kart()).toBe('1 lagrede, 0 i forhåndsvisning')
-
-  trykk('Fjern 4627-8/900')
-  expect(screen.getByText('Ingen eiendommer ennå.')).toBeTruthy()
-
-  trykk('klikk i kartet')
-  fireEvent.click(await within(await screen.findByRole('dialog')).findByRole('button', { name: 'Legg til' }))
-  await screen.findByRole('button', { name: /^4627-8\/900/ })
-  expect(kall.some((k) => k.metode === 'POST')).toBe(false)
-
-  fireEvent.change(screen.getByLabelText('Navn'), { target: { value: 'Ny mur' } })
-  trykk('Opprett prosjekt')
-  await screen.findByRole('heading', { name: 'Mur mot veien' })
-
-  expect(kall.find((k) => k.metode === 'POST')!.innhold).toMatchObject({
-    navn: 'Ny mur',
-    eiendommer: [{ ...matrikkel, kilde: 'kart' }],
-  })
-})
-
-test('et valgt, men ikke lagt til treff blir ikke med i det nye prosjektet', async () => {
-  const kall = vis('/prosjekter/ny')
-  await velgAdresse()
-
-  fireEvent.change(screen.getByLabelText('Navn'), { target: { value: 'Ny mur' } })
-  trykk('Opprett prosjekt')
-  await screen.findByRole('heading', { name: 'Mur mot veien' })
-
-  expect(kall.find((k) => k.metode === 'POST')!.innhold).toMatchObject({ eiendommer: [] })
 })
 
 test('sier hvorfor eiendommen ikke ble lagt til', async () => {

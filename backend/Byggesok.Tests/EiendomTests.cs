@@ -108,19 +108,11 @@ public class EiendomTests(TestApp app) : IClassFixture<TestApp>
     }
 
     [Fact]
-    public async Task Flere_eiendommer_lagres_ved_opprettelse_med_hvordan_de_kom_inn()
+    public async Task Det_lagres_hvordan_eiendommen_kom_inn()
     {
         var klient = app.CreateClient();
-        var svar = await klient.PostAsJsonAsync("/api/prosjekter", new
-        {
-            navn = "To eiendommer",
-            eiendommer = new object[]
-            {
-                new { kommunenummer = "4627", gnr = 8, bnr = 900, kilde = "kart" },
-                FireTeiger,
-            },
-        });
-        var id = (await svar.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetString()!;
+        var id = await Opprett(klient, new { kommunenummer = "4627", gnr = 8, bnr = 900, kilde = "kart" });
+        await klient.PostAsJsonAsync($"/api/prosjekter/{id}/eiendommer", FireTeiger);
 
         using var scope = app.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ByggesokDbContext>();
@@ -130,20 +122,6 @@ public class EiendomTests(TestApp app) : IClassFixture<TestApp>
              WHERE "ProsjektId" = {Guid.Parse(id)} ORDER BY "Gnr" DESC
              """).ToListAsync();
         Assert.Equal(["kart", "søk"], kilder);
-    }
-
-    [Fact]
-    public async Task Avvises_én_eiendom_opprettes_ikke_prosjektet()
-    {
-        var klient = app.CreateClient();
-        var navn = $"Halvveis {Guid.NewGuid()}";
-
-        var svar = await klient.PostAsJsonAsync(
-            "/api/prosjekter", new { navn, eiendommer = new[] { Adressert, IAnnenKommune } });
-
-        Assert.Equal(HttpStatusCode.Conflict, svar.StatusCode);
-        var alle = await klient.GetFromJsonAsync<JsonElement>("/api/prosjekter");
-        Assert.DoesNotContain(alle.EnumerateArray(), p => p.GetProperty("navn").GetString() == navn);
     }
 
     private async Task<JsonElement> Søk(string spørring) =>
@@ -257,17 +235,12 @@ public class EiendomTests(TestApp app) : IClassFixture<TestApp>
         utenAdresser.Kartverket.AdresserSvikter = true;
         var klient = utenAdresser.CreateClient();
         var id = await Opprett(klient);
-        var navn = $"Uten kilde {Guid.NewGuid()}";
 
         var leggTil = await klient.PostAsJsonAsync($"/api/prosjekter/{id}/eiendommer", Adressert);
-        var nytt = await klient.PostAsJsonAsync("/api/prosjekter", new { navn, eiendommer = new[] { Adressert } });
 
         Assert.Equal(HttpStatusCode.BadGateway, leggTil.StatusCode);
-        Assert.Equal(HttpStatusCode.BadGateway, nytt.StatusCode);
         var lagret = await klient.GetFromJsonAsync<JsonElement>($"/api/prosjekter/{id}/eiendommer");
         Assert.Equal(0, lagret.GetArrayLength());
-        var alle = await klient.GetFromJsonAsync<JsonElement>("/api/prosjekter");
-        Assert.DoesNotContain(alle.EnumerateArray(), p => p.GetProperty("navn").GetString() == navn);
     }
 
     [Fact]
@@ -283,8 +256,11 @@ public class EiendomTests(TestApp app) : IClassFixture<TestApp>
 
     private static async Task<string> Opprett(HttpClient klient, object? eiendom = null)
     {
-        var svar = await klient.PostAsJsonAsync("/api/prosjekter", new { navn = "Eiendomstest", eiendommer = eiendom is null ? null : new[] { eiendom } });
+        var svar = await klient.PostAsJsonAsync("/api/prosjekter", new { navn = "Eiendomstest" });
         svar.EnsureSuccessStatusCode();
-        return (await svar.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetString()!;
+        var id = (await svar.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetString()!;
+        if (eiendom is not null)
+            (await klient.PostAsJsonAsync($"/api/prosjekter/{id}/eiendommer", eiendom)).EnsureSuccessStatusCode();
+        return id;
     }
 }

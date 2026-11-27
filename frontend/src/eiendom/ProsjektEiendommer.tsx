@@ -2,19 +2,20 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import type { Prosjekt } from '@/prosjekter/api'
-import { fjernEiendom, hentEiendommer, leggTilEiendom, matrikkeltekst, type LagretEiendom } from './api'
+import { fjernEiendom, leggTilEiendom, matrikkeltekst, type LagretEiendom } from './api'
 import { EiendomPanel } from './EiendomPanel'
+import { eiendomsvalg } from './queries'
 
 const ingen: never[] = []
 
 /** Eiendommene i et lagret prosjekt. */
 export function ProsjektEiendommer({ prosjekt }: { prosjekt: Prosjekt }) {
   const klient = useQueryClient()
-  const eiendommer = useQuery({ queryKey: ['eiendommer', prosjekt.id], queryFn: () => hentEiendommer(prosjekt.id) })
+  const eiendommer = useQuery(eiendomsvalg(prosjekt.id))
 
   const oppdater = () =>
     Promise.all([
-      klient.invalidateQueries({ queryKey: ['eiendommer', prosjekt.id] }),
+      klient.invalidateQueries({ queryKey: eiendomsvalg(prosjekt.id).queryKey }),
       klient.invalidateQueries({ queryKey: ['prosjekter'] }),
     ])
 

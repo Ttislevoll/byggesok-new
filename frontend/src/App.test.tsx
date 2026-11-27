@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
-import { MemoryRouter } from 'react-router'
+import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, expect, test, vi } from 'vitest'
 import App from './App'
 
@@ -26,7 +26,7 @@ type Prosjekt = {
 function vis(sti = '/', prosjekter: Prosjekt[] = [], feilVedLagring = false) {
   vi.stubGlobal('fetch', async (url: string, valg: RequestInit = {}) => {
     if (url === '/api/status') return Response.json({ database: true, postgisVersjon: '3.4.2' })
-    if (url === '/api/kommuner' || url.endsWith('/eiendommer')) return Response.json([])
+    if (url === '/api/kommuner' || url.endsWith('/eiendommer') || url.endsWith('/tiltaksdeler')) return Response.json([])
     const id = url.split('/')[3]
     const metode = valg.method ?? 'GET'
     if (metode === 'GET') return Response.json(prosjekter)
@@ -43,9 +43,7 @@ function vis(sti = '/', prosjekter: Prosjekt[] = [], feilVedLagring = false) {
   const klient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   render(
     <QueryClientProvider client={klient}>
-      <MemoryRouter initialEntries={[sti]}>
-        <App />
-      </MemoryRouter>
+      <RouterProvider router={createMemoryRouter([{ path: '*', element: <App /> }], { initialEntries: [sti] })} />
     </QueryClientProvider>,
   )
 }
@@ -78,7 +76,7 @@ test('forsiden viser prosjektene som kort', async () => {
 test('et nytt prosjekt åpnes når det er opprettet', async () => {
   vis()
 
-  følg('Nytt prosjekt')
+  trykk('Nytt prosjekt')
   skriv('Navn', 'Ny mur')
   skriv('Beskrivelse', 'Langs eiendomsgrensen')
   trykk('Opprett prosjekt')
@@ -96,7 +94,7 @@ test('et kort åpner prosjektet, og man kan gå tilbake til forsiden', async () 
   expect(screen.getByRole('button', { name: 'Endre' })).toBeTruthy()
 
   følg('Alle prosjekter')
-  expect(screen.getByRole('link', { name: 'Nytt prosjekt' })).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'Nytt prosjekt' })).toBeTruthy()
 })
 
 test('navnet på et åpent prosjekt kan endres', async () => {
@@ -125,13 +123,23 @@ test('et prosjekt slettes først etter bekreftelse', async () => {
 })
 
 test('sier fra når prosjektet ikke blir lagret, og beholder teksten', async () => {
-  vis('/prosjekter/ny', [], true)
+  vis('/', [], true)
 
+  trykk('Nytt prosjekt')
   skriv('Navn', 'Ny mur')
   trykk('Opprett prosjekt')
 
   expect((await screen.findByRole('alert')).textContent).toBe('Prosjektet ble ikke lagret')
   expect(screen.getByLabelText<HTMLInputElement>('Navn').value).toBe('Ny mur')
+})
+
+test('dialogen for nytt prosjekt kan avbrytes', () => {
+  vis()
+
+  trykk('Nytt prosjekt')
+  trykk('Avbryt')
+
+  expect(screen.queryByRole('dialog')).toBeNull()
 })
 
 test('sier fra når prosjektet ikke finnes', async () => {

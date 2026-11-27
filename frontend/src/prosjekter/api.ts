@@ -1,4 +1,3 @@
-import type { NyEiendom } from '@/eiendom/api'
 import { kall } from '@/lib/request'
 
 export type Prosjekt = {
@@ -16,7 +15,7 @@ export type ProsjektSkjema = Pick<Prosjekt, 'navn' | 'beskrivelse'>
 
 export const hentProsjekter = async (): Promise<Prosjekt[]> => (await kall('/api/prosjekter')).json()
 
-export const opprettProsjekt = async (skjema: ProsjektSkjema & { eiendommer: NyEiendom[] }): Promise<Prosjekt> =>
+export const opprettProsjekt = async (skjema: ProsjektSkjema): Promise<Prosjekt> =>
   (await kall('/api/prosjekter', 'POST', skjema)).json()
 
 export const endreProsjekt = async (id: string, skjema: ProsjektSkjema): Promise<Prosjekt> =>

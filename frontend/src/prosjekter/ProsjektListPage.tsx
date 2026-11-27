@@ -1,9 +1,11 @@
 import { useQuery } from '@tanstack/react-query'
+import { useState } from 'react'
 import { Link } from 'react-router'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { ServerStatus } from '@/status/ServerStatus'
 import { hentProsjekter, type Prosjekt } from './api'
+import { NewProsjektDialog } from './NewProsjektDialog'
 
 const dato = new Intl.DateTimeFormat('nb-NO', { dateStyle: 'long' })
 
@@ -25,15 +27,15 @@ function ProsjektCardEiendommer({ eiendommer }: { eiendommer: Prosjekt['eiendomm
 
 export function ProsjektListPage() {
   const prosjekter = useQuery({ queryKey: ['prosjekter'], queryFn: hentProsjekter })
+  const [nytt, setNytt] = useState(false)
 
   return (
     <div className="mx-auto flex min-h-full max-w-6xl flex-col gap-6 p-8">
       <main className="flex flex-col gap-4">
         <div className="flex items-center justify-between gap-4">
           <h2 className="text-lg font-semibold">Prosjekter</h2>
-          <Button asChild>
-            <Link to="/prosjekter/ny">Nytt prosjekt</Link>
-          </Button>
+          <Button onClick={() => setNytt(true)}>Nytt prosjekt</Button>
+          {nytt && <NewProsjektDialog onLukk={() => setNytt(false)} />}
         </div>
         {prosjekter.isPending && <p>Henter prosjekter …</p>}
         {prosjekter.isError && <p role="alert">Får ikke hentet prosjektene</p>}

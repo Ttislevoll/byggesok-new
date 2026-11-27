@@ -17,21 +17,19 @@ import { EiendomInfo } from './EiendomInfo'
 import { EiendomPopup } from './EiendomPopup'
 import { EiendomSearch } from './EiendomSearch'
 import { OppslagStatus } from './OppslagStatus'
-import { tilleggsnøkkel, useOppslag } from './queries'
+import { useOppslag } from './queries'
 
-/** En eiendom som er lagt til, lagret eller på vei inn i et nytt prosjekt. */
+/** En eiendom som er lagt til i prosjektet. */
 export type TillagtEiendom = Eiendom & { id: string; hentet?: string }
 
 type Props = {
   eiendommer: TillagtEiendom[]
-  /** Eiendommene er lest inn, så kartet kan zoome til dem */
+  /** Eiendommene er lest inn */
   lastet: boolean
   listefeil?: boolean
   kommunenummer: string | null
   kommunenavn: string | null
   leggTil: (ny: NyEiendom) => Promise<{ teiger: Teig[] }>
-  /** Vises på hver rad i listen */
-  radhandling?: (eiendom: TillagtEiendom) => ReactNode
   /** Vises under informasjonen om en valgt eiendom i listen */
   infohandling?: (eiendom: TillagtEiendom, lukk: () => void) => ReactNode
 }
@@ -63,7 +61,6 @@ export function EiendomPanel({ eiendommer, lastet, listefeil, kommunenummer, kom
   const finnes = (m: Matrikkel) => eiendommer.some((e) => sammeEiendom(e, m))
 
   const tillegg = useMutation({
-    mutationKey: tilleggsnøkkel,
     mutationFn: leggTil,
     onMutate: () => ({ valg, punkt }),
     onSuccess: ({ teiger }, ny, før) => {
@@ -100,13 +97,6 @@ export function EiendomPanel({ eiendommer, lastet, listefeil, kommunenummer, kom
     setUtsnitt([...funnet.teiger])
   }
 
-  // Et åpnet prosjekt zoomer til eiendommene sine, én gang
-  const [startet, setStartet] = useState(false)
-  if (lastet && !startet) {
-    setStartet(true)
-    if (eiendommer.length) setUtsnitt(eiendommer.flatMap((e) => e.teiger))
-  }
-
   const lagrede = useMemo(() => eiendommer.map(({ id, teiger }) => ({ id, teiger })), [eiendommer])
   const forhåndsvisning = useMemo(
     () => (punkt ? iPunktet.data?.flatMap((e) => e.teiger) : funnet?.teiger) ?? ingen,
@@ -120,15 +110,13 @@ export function EiendomPanel({ eiendommer, lastet, listefeil, kommunenummer, kom
     },
     [glemFeil, setValg, setPunkt],
   )
-  useMapContent({
-    lagrede,
-    forhåndsvisning,
-    utsnitt,
-    fremhevet,
-    boks: useMemo(() => (punkt ? { posisjon: punkt, element: boks } : null), [punkt, boks]),
-    onKlikk,
-    onHover: setFremhevet,
-  })
+  const iBoksen = useMemo(() => (punkt ? { posisjon: punkt, element: boks } : null), [punkt, boks])
+  useMapContent(
+    useMemo(
+      () => ({ lagrede, forhåndsvisning, utsnitt, fremhevet, boks: iBoksen, onKlikk, onHover: setFremhevet }),
+      [lagrede, forhåndsvisning, utsnitt, fremhevet, iBoksen, onKlikk],
+    ),
+  )
 
   const liste = (
     <section key="liste" className="flex flex-col gap-2 text-sm">
@@ -160,7 +148,6 @@ export function EiendomPanel({ eiendommer, lastet, listefeil, kommunenummer, kom
               {matrikkeltekst(e)}
               <span className="block text-xs text-muted-foreground">{e.adresser[0] ?? 'Ingen adresse'}</span>
             </button>
-            {handlinger.radhandling?.(e)}
           </li>
         ))}
       </ul>

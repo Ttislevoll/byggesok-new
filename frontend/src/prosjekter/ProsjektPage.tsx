@@ -1,9 +1,16 @@
 import { useQuery } from '@tanstack/react-query'
 import { Fragment } from 'react'
 import { useNavigate, useParams } from 'react-router'
+import { Tiltaksdeler } from '@/drawing/Tiltaksdeler'
 import { ProsjektEiendommer } from '@/eiendom/ProsjektEiendommer'
 import { hentProsjekter } from './api'
 import { ProsjektDetails } from './ProsjektDetails'
+import { useStartExtent } from './useStartExtent'
+
+function StartExtent({ prosjektId }: { prosjektId: string }) {
+  useStartExtent(prosjektId)
+  return null
+}
 
 export function ProsjektPage() {
   const { id } = useParams()
@@ -15,8 +22,10 @@ export function ProsjektPage() {
     // key: ny tilstand for hvert prosjekt
     return (
       <Fragment key={prosjekt.id}>
-        <ProsjektDetails prosjekt={prosjekt} onSlettet={() => naviger('/')} />
+        <ProsjektDetails prosjekt={prosjekt} onSlettet={() => naviger('/', { state: { slettet: true } })} />
         <ProsjektEiendommer prosjekt={prosjekt} />
+        <Tiltaksdeler prosjektId={prosjekt.id} />
+        <StartExtent prosjektId={prosjekt.id} />
       </Fragment>
     )
   }

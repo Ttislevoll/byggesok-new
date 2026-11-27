@@ -59,8 +59,7 @@ frontend/src/
 
 | Side | Innhold |
 |---|---|
-| `/` | Alle prosjekter som kort, sist endrede først, og «Nytt prosjekt» |
-| `/prosjekter/ny` | Kartvisningen over hele Norge med skjema for nytt prosjekt |
+| `/` | Alle prosjekter som kort, sist endrede først, og «Nytt prosjekt», som åpner en dialog |
 | `/prosjekter/{id}` | Kartvisningen med prosjektet |
 
 Kartvisningen har tre kolonner:
@@ -95,7 +94,7 @@ Hvert trinn avsluttes med noe du kan prøve, og testene skal være grønne.
 | 3 | **Prosjekter**: forside med prosjektkort, opprette, åpne, endre navn, slette | Et prosjekt overlever omstart |
 | 4 | **Eiendomssøk**: adresse og gnr/bnr i ett felt, treffliste, zoom, teiggrense, eiendomsinfo, legg til i prosjekt | En ekte eiendom på Askøy ligger lagret med teigkopi |
 | 5 | **Oppdater teigkopi**: utsatt, trengs ikke nå. Ferske grenser får man ved å fjerne eiendommen og legge den til igjen | En lagret teigkopi kan hentes på nytt |
-| 6 | **Tegning**: punkt, linje, polygon, navn, tiltakstype mur, lagring med varsel om ulagrede endringer | Tegningen åpnes igjen med identiske koordinater (testet) |
+| 6 | **Tegning**: punkt, linje, polygon, navn, tiltakstype mur, lagring fra dialog, med varsel når en tegning ikke er lagret | Tegningen åpnes igjen med identiske koordinater (testet) |
 | 7 | **Redigering**: endre punkter, flytte, slette, angre og gjør om | Angre virker for alle endringer siden prosjektet ble åpnet |
 | 8 | **Mål og egenskaper**: beregnet lengde og areal, oppgitte mål, murfelter, geometrivisning, måleverktøy | Beregnede og oppgitte verdier kan ikke forveksles |
 | 9 | **Forslag fra tegning**: berørte eiendommer, bekreft for å legge til, varsel når noe ligger utenfor prosjektets eiendommer | En kabel over flere eiendommer foreslår alle |
@@ -104,14 +103,13 @@ Hvert trinn avsluttes med noe du kan prøve, og testene skal være grønne.
 
 ### Avklaringer for trinn 4
 
-- Søket dekker hele landet. Adressefeltet kommer på siden for nytt prosjekt og på prosjektsiden.
+- Søket dekker hele landet. Adressefeltet står på prosjektsiden.
 - Den første eiendommen setter prosjektets kommunenummer. Eiendommer fra andre kommuner avvises.
 - Eiendomsinfo er gnr, bnr, eventuelt festenr, adresser og kildens nøyaktighetsopplysninger. Seksjonsnummer utelates i trinn 4.
 - Ett søkefelt for adresse og matrikkelnummer. Ingen kommunevelger eller egne felter for gnr, bnr og festenr.
 - Adressesøket begrenses til prosjektets kommune når den er satt. De 20 første treffene vises, med totalt antall.
 - Matrikkeloppslaget filtreres på nøyaktig festenummer.
 - Alle adressene til en eiendom lagres.
-- Siden for nytt prosjekt samler en liste over eiendommer, med «Fjern» på hver. Bare listen følger med når prosjektet opprettes. Den første setter kommunen. Avvises én, opprettes ingenting.
 - Når den siste eiendommen fjernes, mister prosjektet kommunen.
 - Kildens nøyaktighetsklasse vises ordrett, uten tolkning, med merknad om at grensene kan være upresise og ikke er juridisk dokumentert. «Flere matrikkelenheter» og «uregistrert jordsameie» gir varsel.
 - En eiendom uten teig avvises med «Fant ingen teiggrense».
@@ -130,7 +128,22 @@ Hvert trinn avsluttes med noe du kan prøve, og testene skal være grønne.
 - Prosjektkortene viser kommunenavn og én adresse per eiendom (gnr/bnr hvis den mangler), maks tre linjer, så «og N til».
 - Alle teigene til en eiendom lagres, hver som sin egen teigkopi.
 - Samme eiendom kan ikke legges til to ganger i et prosjekt.
-- Man kan søke og se eiendommen på kartet uten åpent prosjekt, men må åpne et prosjekt for å legge den til.
+
+### Avklaringer for trinn 6
+
+- «Nytt prosjekt» åpner en dialog med navn (påkrevd) og beskrivelse (valgfri), og går deretter til `/prosjekter/{id}`. `/prosjekter/ny` er fjernet, og ingen eiendom kreves.
+- Punkt, linje eller flate velges i en verktøylinje på kartet. Verktøyet slås av etter én tegning. Esc avbryter, Backspace fjerner siste punkt.
+- Tegning starter fra omtrent målestokk 1:5000. En påbegynt tegning kan fullføres selv om man zoomer ut.
+- Det er lov å tegne utenfor eiendommene og kommunen.
+- Pekeren fester seg bare til egne tiltaksdeler, ikke til eiendomsgrenser.
+- En tiltaksdel har én geometri uten hull. Flater med kryssende kanter avvises før dialogen.
+- Etter tegningen kommer en dialog med navn («Mur 1»), tiltakstype og valgfri beskrivelse, med «Lagre» og «Forkast». Den lukkes ikke ved klikk utenfor. Feiler lagringen, blir den stående.
+- Varsel gis når man forlater siden midt i en tegning eller med dialogen åpen.
+- Koordinatene lagres uten avrunding.
+- Tiltaksdelene listes i venstre kolonne under eiendommene. Valgt tiltaksdel vises i høyre, der navn og beskrivelse kan endres og den kan slettes etter bekreftelse.
+- Klikk på en tiltaksdel i kartet velger den. Eiendomsboksen åpner bare utenfor tiltaksdelene, og ikke under tegning.
+- Et åpnet prosjekt zoomer til eiendommene og tiltaksdelene.
+- Endring av geometri og angre kommer i trinn 7, merknad og murfelter i trinn 8, forslagsliste over berørte eiendommer i trinn 9.
 
 ### Forslag som ikke er diskutert
 

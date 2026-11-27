@@ -1,9 +1,12 @@
 import { defaults as standardKontroller } from 'ol/control/defaults'
+import { boundingExtent } from 'ol/extent'
 import { defaults as standardInteraksjoner } from 'ol/interaction/defaults'
 import Map from 'ol/Map'
 import Overlay from 'ol/Overlay'
 import 'ol/ol.css'
 import { useEffect, useRef, useState } from 'react'
+import { DrawingToolbar } from '@/drawing/DrawingToolbar'
+import { lagTiltaksdellag, startTegning, tiltaksdelFeature } from './drawingSetup'
 import type { MapContent } from './mapContent'
 import {
   kanVelges,
@@ -17,26 +20,34 @@ import {
 } from './mapSetup'
 import { formaterKoordinat } from './coordinate'
 
-export function MapView({ lagrede, forhåndsvisning, utsnitt, fremhevet, boks, onKlikk, onHover }: MapContent) {
+// minResolution: små eiendommer skal vises med litt omgivelser
+const vis = (kart: Map, område: number[]) =>
+  kart.getView().fit(område, { padding: [60, 60, 60, 60], minResolution: 0.33, duration: 400 })
+
+export function MapView(innhold: MapContent) {
+  const { lagrede, forhåndsvisning, utsnitt, startutsnitt, fremhevet, boks, onKlikk, onHover } = innhold
+  const { tiltaksdeler, valgtTiltaksdel, verktøy, tegnefeil, onVerktøy, onPåbegynt, onTegnet, onVelgTiltaksdel } = innhold
   const [lag] = useState(() => ({
     lagrede: lagTeiglag('lagrede'),
     forhåndsvisning: lagTeiglag('forhåndsvisning'),
     fremhevet: lagTeiglag('fremhevet'),
+    tiltaksdeler: lagTiltaksdellag(),
   }))
   const [velgbart, setVelgbart] = useState(false)
   // Kartet settes opp én gang, så det leser de gjeldende funksjonene herfra
-  const hendelser = useRef({ onKlikk, onHover })
+  const hendelser = useRef({ onKlikk, onHover, onVelgTiltaksdel, tegner: false })
   useEffect(() => {
-    hendelser.current = { onKlikk, onHover }
-  }, [onKlikk, onHover])
+    hendelser.current = { onKlikk, onHover, onVelgTiltaksdel, tegner: verktøy !== null }
+  }, [onKlikk, onHover, onVelgTiltaksdel, verktøy])
   const kartet = useRef<Map>(null)
+  const tegningSlutt = useRef(0)
   const element = useRef<HTMLDivElement>(null)
   const [peker, setPeker] = useState<number[] | null>(null)
 
   useEffect(() => {
     const kart = new Map({
       target: element.current!,
-      layers: [lagBakgrunnskart(), lagEiendomsgrenser(), lag.lagrede, lag.forhåndsvisning, lag.fremhevet],
+      layers: [lagBakgrunnskart(), lagEiendomsgrenser(), lag.lagrede, lag.forhåndsvisning, lag.fremhevet, lag.tiltaksdeler],
       view: lagKartvisning(),
       // Må settes selv om det er standardvalg: elementet har tabIndex for piltastene,
       // og da krever Map ellers fokus før musa virker, så første dra blir ignorert.
@@ -63,7 +74,15 @@ export function MapView({ lagrede, forhåndsvisning, utsnitt, fremhevet, boks, o
     })
     kart.getViewport()!.addEventListener('pointerleave', () => hold(null))
     kart.on('singleclick', (hendelse) => {
-      if (kanVelges(kart.getView().getResolution()!)) hendelser.current.onKlikk(hendelse.coordinate)
+      // Et dobbeltklikk avslutter tegningen på første klikk. Det andre skal ikke velge noe.
+      if (hendelser.current.tegner || Date.now() - tegningSlutt.current < 600) return
+      // En tiltaksdel går foran eiendommen under den
+      const tegnet = kart.forEachFeatureAtPixel(hendelse.pixel, (f) => f, {
+        layerFilter: (l) => l === lag.tiltaksdeler,
+        hitTolerance: 6,
+      })
+      if (tegnet) hendelser.current.onVelgTiltaksdel(tegnet.get('tiltaksdel') as string)
+      else if (kanVelges(kart.getView().getResolution()!)) hendelser.current.onKlikk(hendelse.coordinate)
     })
     // Zoom og piltaster flytter kartet under en peker som står i ro
     kart.on('moveend', () => {
@@ -91,7 +110,32 @@ export function MapView({ lagrede, forhåndsvisning, utsnitt, fremhevet, boks, o
   }, [lag, lagrede, fremhevet])
 
   useEffect(() => {
-    if (!boks) return
+    const kilde = lag.tiltaksdeler.getSource()!
+    kilde.clear()
+    kilde.addFeatures(
+      tiltaksdeler.map((del) => {
+        const feature = tiltaksdelFeature(del)
+        feature.set('valgt', del.id === valgtTiltaksdel)
+        return feature
+      }),
+    )
+  }, [lag, tiltaksdeler, valgtTiltaksdel])
+
+  useEffect(() => {
+    if (!verktøy) return
+    return startTegning(kartet.current!, lag.tiltaksdeler.getSource()!, verktøy, {
+      onPåbegynt,
+      onTegnet: (geometri) => {
+        tegningSlutt.current = Date.now()
+        onTegnet(geometri)
+      },
+      onAvbrutt: () => onVerktøy?.(null),
+    })
+  }, [lag, verktøy, onPåbegynt, onTegnet, onVerktøy])
+
+  useEffect(() => {
+    // Boksen er i veien mens man tegner
+    if (!boks || verktøy) return
     const overlegg = new Overlay({
       element: boks.element,
       position: boks.posisjon,
@@ -114,7 +158,7 @@ export function MapView({ lagrede, forhåndsvisning, utsnitt, fremhevet, boks, o
       størrelse.disconnect()
       kart.removeOverlay(overlegg)
     }
-  }, [boks])
+  }, [boks, verktøy])
 
   useEffect(() => {
     const kilde = lag.forhåndsvisning.getSource()!
@@ -123,10 +167,12 @@ export function MapView({ lagrede, forhåndsvisning, utsnitt, fremhevet, boks, o
   }, [lag, forhåndsvisning])
 
   useEffect(() => {
-    if (!utsnitt?.length) return
-    // minResolution: små eiendommer skal vises med litt omgivelser
-    kartet.current!.getView().fit(utstrekning(utsnitt), { padding: [60, 60, 60, 60], minResolution: 0.33, duration: 400 })
+    if (utsnitt?.length) vis(kartet.current!, utstrekning(utsnitt))
   }, [utsnitt])
+
+  useEffect(() => {
+    if (startutsnitt?.length) vis(kartet.current!, boundingExtent(startutsnitt))
+  }, [startutsnitt])
 
   return (
     <div className="relative h-full">
@@ -140,8 +186,11 @@ export function MapView({ lagrede, forhåndsvisning, utsnitt, fremhevet, boks, o
       />
       {!velgbart && (
         <p className="pointer-events-none absolute top-2 left-1/2 -translate-x-1/2 rounded-md border bg-background/90 px-2 py-1 text-xs">
-          Zoom inn for å velge eiendom
+          Zoom inn for å velge eiendom og tegne
         </p>
+      )}
+      {onVerktøy && (
+        <DrawingToolbar verktøy={verktøy} nærNok={velgbart} melding={tegnefeil} onVelg={onVerktøy} />
       )}
       <p className="absolute bottom-2 left-2 rounded-md border bg-background/90 px-2 py-1 text-xs whitespace-pre tabular-nums">
         EUREF89 UTM 32{'  '}
