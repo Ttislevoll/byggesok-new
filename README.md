@@ -24,6 +24,9 @@ cd backend
 dotnet user-secrets set ConnectionStrings:Byggesok "Host=…" --project Byggesok.Api
 ```
 
+Kommunen appen er satt opp for, står under `Kommune` i
+`backend/Byggesok.Api/appsettings.json`.
+
 Testene bruker `byggesok_test`. Overstyr med miljøvariabelen `BYGGESOK_TESTDB`.
 
 ## Kjøre

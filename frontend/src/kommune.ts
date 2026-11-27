@@ -5,5 +5,9 @@ export type Kommune = {
   senter: [number, number]
 }
 
-// Senteret er «punktIOmrade» fra ws.geonorge.no/kommuneinfo/v1/kommuner/4627
-export const askøy: Kommune = { nummer: '4627', navn: 'Askøy', senter: [284065, 6714636] }
+/** Kommunen er en innstilling i backend. */
+export async function hentKommune(): Promise<Kommune> {
+  const svar = await fetch('/api/kommune')
+  if (!svar.ok) throw new Error(`Status ${svar.status}`)
+  return svar.json()
+}

@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { askøy } from '@/kommune'
+import type { Kommune } from '@/kommune'
 import { lagBakgrunnskart, lagKartvisning } from './mapSetup'
 
 // Forventede verdier er regnet ut for hånd fra Kartverkets WMTSCapabilities for utm32n:
@@ -12,6 +12,9 @@ test('henter riktig flis fra Kartverket for et punkt i UTM 32', () => {
   expect(url).toBe('https://cache.kartverket.no/v1/wmts/1.0.0/topo/default/utm32n/12/1728/1691.png')
   expect(kilde.getProjection()!.getCode()).toBe('EPSG:25832')
 })
+
+// Samme senter som i backend/Byggesok.Api/appsettings.json
+const askøy: Kommune = { nummer: '4627', navn: 'Askøy', senter: [284065, 6714636] }
 
 // Avgrensningsboks for kommune 4627 fra ws.geonorge.no/kommuneinfo
 test('starter over Askøy i EPSG:25832', () => {
