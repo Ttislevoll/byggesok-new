@@ -19,7 +19,7 @@ export function EiendomInfo({ eiendom, kommunenavn, hentet, children }: Props) {
   ]
 
   return (
-    <section aria-label="Eiendomsinfo" className="flex flex-col gap-2 rounded-lg border p-3 text-sm">
+    <section aria-label="Eiendomsinfo" className="flex flex-col gap-2 rounded-lg border bg-background p-3 text-sm">
       <h3 className="font-semibold">{matrikkeltekst(eiendom)}</h3>
       <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
         {rader.map(([navn, verdi]) => (

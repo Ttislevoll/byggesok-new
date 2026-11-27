@@ -96,7 +96,7 @@ export function EiendomSearch({ kommunenummer, finnes, opptatt, onVelg, onLeggTi
               id={`${id}${nummer}`}
               role="option"
               aria-selected={nummer === aktiv}
-              className="flex-1 cursor-pointer rounded-md px-2 py-1 hover:bg-muted aria-selected:bg-muted"
+              className="flex-1 cursor-pointer rounded-md bg-background px-2 py-1 hover:bg-muted aria-selected:bg-muted"
               onClick={() => velg(t)}
             >
               {t.adressetekst ?? 'Ingen adresse'}

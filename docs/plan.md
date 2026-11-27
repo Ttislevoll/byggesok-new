@@ -69,6 +69,8 @@ Kartvisningen har tre kolonner:
 |---|---|---|
 | Prosjektinfo, eiendomssøk, tiltakstype, liste over tiltaksdeler, kartlag | Kart, tegneverktøy, måling, zoom | Valgt tiltaksdel, geometri, redigering, plass for analyseresultater, «Analyser tiltak» |
 
+Alle sider har et toppfelt med navnet «Byggesøk» (midlertidig logo) og «Logg ut», som ikke gjør noe ennå.
+
 Norsk grensesnitt for store PC-skjermer.
 
 ### Datakilder
@@ -92,7 +94,7 @@ Hvert trinn avsluttes med noe du kan prøve, og testene skal være grønne.
 | 2 | **Kart**: tre kolonner, Kartverkets kart i 25832 over hele Norge, zoom og panorering | Du kan navigere i kartet og se koordinater |
 | 3 | **Prosjekter**: forside med prosjektkort, opprette, åpne, endre navn, slette | Et prosjekt overlever omstart |
 | 4 | **Eiendomssøk**: adresse og gnr/bnr i ett felt, treffliste, zoom, teiggrense, eiendomsinfo, legg til i prosjekt | En ekte eiendom på Askøy ligger lagret med teigkopi |
-| 5 | **Oppdater teigkopi** (klikk på eiendom i kartet ble tatt sammen med søkeendringen) | En lagret teigkopi kan hentes på nytt |
+| 5 | **Oppdater teigkopi**: utsatt, trengs ikke nå. Ferske grenser får man ved å fjerne eiendommen og legge den til igjen | En lagret teigkopi kan hentes på nytt |
 | 6 | **Tegning**: punkt, linje, polygon, navn, tiltakstype mur, lagring med varsel om ulagrede endringer | Tegningen åpnes igjen med identiske koordinater (testet) |
 | 7 | **Redigering**: endre punkter, flytte, slette, angre og gjør om | Angre virker for alle endringer siden prosjektet ble åpnet |
 | 8 | **Mål og egenskaper**: beregnet lengde og areal, oppgitte mål, murfelter, geometrivisning, måleverktøy | Beregnede og oppgitte verdier kan ikke forveksles |
@@ -122,7 +124,7 @@ Hvert trinn avsluttes med noe du kan prøve, og testene skal være grønne.
 - Backend gjør alle kall mot Kartverket og henter selv teigene når en eiendom legges til.
 - Valg av et treff zoomer til eiendommen, forhåndsviser alle teigene og viser eiendomsinfo med «Legg til i prosjekt». Ingenting lagres før man trykker.
 - Et åpnet prosjekt zoomer til sine eiendommer og tegner dem med en annen stil enn forhåndsvisningen. Klikk i listen zoomer og viser info med hentedato.
-- Søk, valgt treff og eiendomsliste ligger i venstre kolonne.
+- Søk, valgt treff og eiendomsliste ligger i venstre kolonne. Søket er alltid synlig. Uten eiendommer står det rett under prosjektinfoen, ellers under listen.
 - En eiendom kan fjernes fra prosjektet, etter bekreftelse.
 - Svikter en av kildene under «Legg til», lagres ingenting, og det vises en feilmelding.
 - Prosjektkortene viser kommunenavn og én adresse per eiendom (gnr/bnr hvis den mangler), maks tre linjer, så «og N til».

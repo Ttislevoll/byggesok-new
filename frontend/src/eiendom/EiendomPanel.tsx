@@ -1,5 +1,5 @@
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { useCallback, useMemo, useState, type ReactNode } from 'react'
+import { Fragment, useCallback, useMemo, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { Button } from '@/components/ui/button'
 import { forklaring } from '@/lib/request'
@@ -130,49 +130,49 @@ export function EiendomPanel({ eiendommer, lastet, listefeil, kommunenummer, kom
     onHover: setFremhevet,
   })
 
-  return (
-    <>
-      <section className="flex flex-col gap-2 text-sm">
-        <h2 className="text-base font-semibold">Eiendommer</h2>
-        {listefeil && (
-          <p role="alert" className="text-destructive">
-            Får ikke hentet eiendommene
-          </p>
-        )}
-        {lastet && eiendommer.length === 0 && <p className="text-muted-foreground">Ingen eiendommer ennå.</p>}
-        <ul aria-label="Eiendommer i prosjektet" className="flex flex-col gap-1">
-          {eiendommer.map((e) => (
-            <li
-              key={e.id}
-              data-fremhevet={e.id === fremhevet}
-              className="flex items-center gap-2 rounded-md border data-[fremhevet=true]:border-primary data-[fremhevet=true]:bg-muted"
-              onPointerEnter={() => setFremhevet(e.id)}
-              onPointerLeave={() => setFremhevet(null)}
-            >
-              <button
-                type="button"
-                aria-pressed={e.id === valgtLagret?.id}
-                className="flex-1 cursor-pointer rounded-md px-2 py-1 text-left hover:bg-muted aria-pressed:bg-muted"
-                onClick={() => {
-                  velg({ lagret: e.id })
-                  setUtsnitt([...e.teiger])
-                }}
-              >
-                {matrikkeltekst(e)}
-                <span className="block text-xs text-muted-foreground">{e.adresser[0] ?? 'Ingen adresse'}</span>
-              </button>
-              {handlinger.radhandling?.(e)}
-            </li>
-          ))}
-        </ul>
-      </section>
-
-      {valgtLagret && (
-        <EiendomInfo eiendom={valgtLagret} kommunenavn={kommunenavn} hentet={valgtLagret.hentet}>
-          {handlinger.infohandling?.(valgtLagret, () => setValg(null))}
-        </EiendomInfo>
+  const liste = (
+    <section key="liste" className="flex flex-col gap-2 text-sm">
+      <h2 className="text-base font-semibold">Eiendommer</h2>
+      {listefeil && (
+        <p role="alert" className="text-destructive">
+          Får ikke hentet eiendommene
+        </p>
       )}
-
+      {lastet && eiendommer.length === 0 && <p className="text-muted-foreground">Ingen eiendommer ennå.</p>}
+      <ul aria-label="Eiendommer i prosjektet" className="flex flex-col gap-1">
+        {eiendommer.map((e) => (
+          <li
+            key={e.id}
+            data-fremhevet={e.id === fremhevet}
+            className="flex items-center gap-2 rounded-md border bg-background data-[fremhevet=true]:border-primary data-[fremhevet=true]:bg-muted"
+            onPointerEnter={() => setFremhevet(e.id)}
+            onPointerLeave={() => setFremhevet(null)}
+          >
+            <button
+              type="button"
+              aria-pressed={e.id === valgtLagret?.id}
+              className="flex-1 cursor-pointer rounded-md px-2 py-1 text-left hover:bg-muted aria-pressed:bg-muted"
+              onClick={() => {
+                velg({ lagret: e.id })
+                setUtsnitt([...e.teiger])
+              }}
+            >
+              {matrikkeltekst(e)}
+              <span className="block text-xs text-muted-foreground">{e.adresser[0] ?? 'Ingen adresse'}</span>
+            </button>
+            {handlinger.radhandling?.(e)}
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+  const valgtInfo = valgtLagret && (
+    <EiendomInfo key="valgt" eiendom={valgtLagret} kommunenavn={kommunenavn} hentet={valgtLagret.hentet}>
+      {handlinger.infohandling?.(valgtLagret, () => setValg(null))}
+    </EiendomInfo>
+  )
+  const søk = (
+    <Fragment key="søk">
       <EiendomSearch
         key={søkNummer}
         kommunenummer={kommunenummer}
@@ -198,6 +198,14 @@ export function EiendomPanel({ eiendommer, lastet, listefeil, kommunenummer, kom
           )}
         </EiendomInfo>
       )}
+    </Fragment>
+  )
+  // Uten eiendommer står søket øverst. Nøklene gjør at søket beholder teksten når det flytter seg.
+  const tom = lastet && eiendommer.length === 0
+
+  return (
+    <>
+      {tom ? [søk, liste] : [liste, valgtInfo, søk]}
 
       {punkt &&
         createPortal(

@@ -27,16 +27,14 @@ export function ProsjektListPage() {
   const prosjekter = useQuery({ queryKey: ['prosjekter'], queryFn: hentProsjekter })
 
   return (
-    <div className="mx-auto flex min-h-screen max-w-6xl flex-col gap-6 p-8">
-      <header className="flex items-center justify-between gap-4">
-        <h1 className="text-2xl font-semibold">Byggesøk</h1>
-        <Button asChild>
-          <Link to="/prosjekter/ny">Nytt prosjekt</Link>
-        </Button>
-      </header>
-
+    <div className="mx-auto flex min-h-full max-w-6xl flex-col gap-6 p-8">
       <main className="flex flex-col gap-4">
-        <h2 className="text-lg font-semibold">Prosjekter</h2>
+        <div className="flex items-center justify-between gap-4">
+          <h2 className="text-lg font-semibold">Prosjekter</h2>
+          <Button asChild>
+            <Link to="/prosjekter/ny">Nytt prosjekt</Link>
+          </Button>
+        </div>
         {prosjekter.isPending && <p>Henter prosjekter …</p>}
         {prosjekter.isError && <p role="alert">Får ikke hentet prosjektene</p>}
         {prosjekter.data?.length === 0 && <p className="text-muted-foreground">Ingen prosjekter ennå.</p>}

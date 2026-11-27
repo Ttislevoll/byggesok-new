@@ -245,6 +245,14 @@ test('et klikk mens et tillegg pågår åpner ikke for et nytt tillegg, og svare
   expect(søkefelt().value).toBe('Kleppev')
 })
 
+test('uten eiendommer står søket før eiendomslisten', async () => {
+  vis('/prosjekter/1')
+  await screen.findByText('Ingen eiendommer ennå.')
+
+  const liste = screen.getByRole('list', { name: 'Eiendommer i prosjektet' })
+  expect(søkefelt().compareDocumentPosition(liste) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+})
+
 test('hover fremhever begge veier mellom listen og kartet', async () => {
   vis('/prosjekter/1', { harEiendom: true })
   const rad = await screen.findByRole('button', { name: /^4627-8\/900/ })
