@@ -89,6 +89,14 @@ Hvert trinn avsluttes med noe du kan prøve, og testene skal være grønne.
 | 10 | **Kartlag**: av og på for teiger, tiltaksdeler, reguleringsplan og kommuneplan | Planlagene vises riktig plassert på Askøy |
 | 11 | **Avslutning**: «Analyser tiltak», feilmeldinger når kilder er nede, gjennomgang | Hele flyten er prøvd på en ekte eiendom |
 
+### Avklaringer for trinn 4
+
+- Eiendomsinfo er gnr, bnr, eventuelt festenr og seksjonsnr, adresse og kildens nøyaktighetsopplysninger. Hva kilden faktisk leverer, må kontrolleres først.
+- En eiendom kan fjernes fra prosjektet.
+- Alle teigene til en eiendom lagres, hver som sin egen teigkopi.
+- Samme eiendom kan ikke legges til to ganger i et prosjekt.
+- Man kan søke og se eiendommen på kartet uten åpent prosjekt, men må åpne et prosjekt for å legge den til.
+
 ### Forslag som ikke er diskutert
 
 Si fra hvis noe av dette er feil.
