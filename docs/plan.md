@@ -43,8 +43,8 @@ frontend/src/
 
 | Entitet | Innhold |
 |---|---|
-| Prosjekt | navn, beskrivelse, kommunenummer, eier, opprettet, endret |
-| ProsjektEiendom | gnr, bnr, festenr, seksjonsnr, adresse, kilde (søk, kart, forslag) |
+| Prosjekt | navn, beskrivelse, kommunenummer, kommunenavn, eier, opprettet, endret |
+| ProsjektEiendom | kommunenummer, gnr, bnr, festenr, adresser, kilde (søk, kart, forslag) |
 | Teigkopi | geometri (25832), hentedato, kilde, nøyaktighetsopplysninger fra kilden |
 | Tiltaksdel | tiltakstype, navn, beskrivelse, geometri (punkt, linje, polygon i 25832), merknad |
 | Murdetaljer | murtype, materiale, oppgitt lengde, areal og høyde |
@@ -77,7 +77,8 @@ Norsk grensesnitt for store PC-skjermer.
 |---|---|---|
 | Bakgrunnskart | Kartverket WMTS, `utm32n` | Capabilities sjekket |
 | Adressesøk | `ws.geonorge.no/adresser/v1` | Svarer for hele landet |
-| Teiggrenser | `ws.geonorge.no/eiendom/v1` | Svarer for 4627, innholdet ikke kontrollert |
+| Teiggrenser | `api.kartverket.no/eiendom/v1` | Område og nøyaktighetsklasse per teig, svarer for 4627 |
+| Kommuneliste | `ws.geonorge.no/kommuneinfo/v1` | Svarer med listen over kommuner |
 | Eiendom fra klikk og tegning | `eiendom/v1/punkt/omrader` | Brukt i gammel demo |
 | Reguleringsplan og kommuneplan | DiBK NAP WMS | Brukt i gammel demo, ikke sjekket for Askøy |
 ### Trinn
@@ -102,9 +103,25 @@ Hvert trinn avsluttes med noe du kan prøve, og testene skal være grønne.
 
 - Søket dekker hele landet. Adressefeltet kommer på siden for nytt prosjekt og på prosjektsiden.
 - Den første eiendommen setter prosjektets kommunenummer. Eiendommer fra andre kommuner avvises.
-- Prosjektkortene viser kommune og adresser når eiendommer kan lagres.
-- Eiendomsinfo er gnr, bnr, eventuelt festenr og seksjonsnr, adresse og kildens nøyaktighetsopplysninger. Hva kilden faktisk leverer, må kontrolleres først.
-- En eiendom kan fjernes fra prosjektet.
+- Eiendomsinfo er gnr, bnr, eventuelt festenr, adresser og kildens nøyaktighetsopplysninger. Seksjonsnummer utelates i trinn 4.
+- To adskilte søk: adresse (fritekst) og matrikkel (kommune, gnr, bnr, festenr).
+- Adressesøket begrenses til prosjektets kommune når den er satt. De 20 første treffene vises, med totalt antall.
+- Matrikkeloppslaget filtreres på nøyaktig festenummer.
+- Alle adressene til en eiendom lagres.
+- En valgt eiendom på siden for nytt prosjekt legges til når prosjektet opprettes. Valget vises og kan fjernes først.
+- Når den siste eiendommen fjernes, mister prosjektet kommunen.
+- Kildens nøyaktighetsklasse vises ordrett, uten tolkning, med merknad om at grensene kan være upresise og ikke er juridisk dokumentert. «Flere matrikkelenheter» og «uregistrert jordsameie» gir varsel.
+- En eiendom uten teig avvises med «Fant ingen teiggrense».
+- Matrikkelsøket har en kommunevelger (navn, nummer, fylke), fylt ut fra prosjektet eller sist valgte adresse. Den er låst når prosjektet har kommune.
+- Adressesøket gir forslag fra tre tegn, etter en kort pause. Det siste ordet regnes som påbegynt (`*`). Forslagslisten er trefflisten, uten søkeknapp. Kartet flytter seg først når man velger, med mus eller piltaster og Enter.
+- Matrikkelsøket kjøres med Enter eller «Søk».
+- Backend gjør alle kall mot Kartverket og henter selv teigene når en eiendom legges til.
+- Valg av et treff zoomer til eiendommen, forhåndsviser alle teigene og viser eiendomsinfo med «Legg til i prosjekt». Ingenting lagres før man trykker.
+- Et åpnet prosjekt zoomer til sine eiendommer og tegner dem med en annen stil enn forhåndsvisningen. Klikk i listen zoomer og viser info med hentedato.
+- Søk, valgt treff og eiendomsliste ligger i venstre kolonne.
+- En eiendom kan fjernes fra prosjektet, etter bekreftelse.
+- Svikter en av kildene under «Legg til», lagres ingenting, og det vises en feilmelding.
+- Prosjektkortene viser kommunenavn og én adresse per eiendom (gnr/bnr hvis den mangler), maks tre linjer, så «og N til».
 - Alle teigene til en eiendom lagres, hver som sin egen teigkopi.
 - Samme eiendom kan ikke legges til to ganger i et prosjekt.
 - Man kan søke og se eiendommen på kartet uten åpent prosjekt, men må åpne et prosjekt for å legge den til.

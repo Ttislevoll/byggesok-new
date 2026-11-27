@@ -9,11 +9,14 @@ Ett arbeid for ansvarlig søker, som samler de berørte eiendommene og tiltaksde
 _Avoid_: Sak, søknad
 
 **Eiendom**:
-En matrikkelenhet, angitt med kommunenummer, gårdsnummer og bruksnummer. Et prosjekt kan berøre flere.
+En matrikkelenhet, angitt med kommunenummer, gårdsnummer, bruksnummer og eventuelt festenummer. En festegrunn er en egen eiendom, adskilt fra grunneiendommen. En eiendom kan ha ingen, én eller flere adresser. Et prosjekt kan berøre flere.
 _Avoid_: Tomt
 
 **Teig**:
 Et sammenhengende areal som hører til en eiendom. En eiendom kan bestå av flere teiger.
+
+**Teigkopi**:
+En teig slik kilden viste den da den ble hentet, lagret i prosjektet. Ikke juridisk dokumentasjon av grensene.
 
 **Tiltaksdel**:
 Én planlagt ting tegnet på kartet, med egen tiltakstype, navn og geometri.
