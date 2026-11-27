@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import { askøy } from '@/kommune'
-import { lagBakgrunnskart, lagKartvisning } from './kartoppsett'
+import { lagBakgrunnskart, lagKartvisning } from './mapSetup'
 
 // Forventede verdier er regnet ut for hånd fra Kartverkets WMTSCapabilities for utm32n:
 // øvre venstre hjørne (-2000000, 9045984), og flisbredde 1354 m på nivå 12.

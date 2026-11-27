@@ -2,7 +2,7 @@
 
 #nullable disable
 
-namespace Byggesok.Api.Database.Migreringer
+namespace Byggesok.Api.Database.Migrations
 {
     /// <inheritdoc />
     public partial class PostGIS : Migration

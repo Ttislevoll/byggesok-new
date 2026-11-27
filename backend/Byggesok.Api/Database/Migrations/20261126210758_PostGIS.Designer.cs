@@ -8,7 +8,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 
 #nullable disable
 
-namespace Byggesok.Api.Database.Migreringer
+namespace Byggesok.Api.Database.Migrations
 {
     [DbContext(typeof(ByggesokDbContext))]
     [Migration("20261126210758_PostGIS")]

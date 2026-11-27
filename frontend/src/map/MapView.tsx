@@ -4,10 +4,10 @@ import Map from 'ol/Map'
 import 'ol/ol.css'
 import { useEffect, useRef, useState } from 'react'
 import type { Kommune } from '@/kommune'
-import { lagBakgrunnskart, lagKartvisning } from './kartoppsett'
-import { formaterKoordinat } from './koordinat'
+import { lagBakgrunnskart, lagKartvisning } from './mapSetup'
+import { formaterKoordinat } from './coordinate'
 
-export function Kart({ kommune }: { kommune: Kommune }) {
+export function MapView({ kommune }: { kommune: Kommune }) {
   const element = useRef<HTMLDivElement>(null)
   const [peker, setPeker] = useState<number[] | null>(null)
 

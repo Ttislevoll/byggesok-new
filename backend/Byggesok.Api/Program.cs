@@ -8,9 +8,11 @@ builder.Services.AddDbContext<ByggesokDbContext>(options =>
         builder.Configuration.GetConnectionString("Byggesok"),
         npgsql => npgsql.UseNetTopologySuite()));
 
+builder.Services.AddControllers();
+
 var app = builder.Build();
 
-app.MapStatus();
+app.MapControllers();
 
 app.Run();
 

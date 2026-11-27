@@ -1,4 +1,4 @@
-import { Kart } from '@/kart/Kart'
+import { MapView } from '@/map/MapView'
 import { askøy } from '@/kommune'
 import { ServerStatus } from '@/status/ServerStatus'
 
@@ -13,7 +13,7 @@ export default function App() {
         </footer>
       </aside>
       <main className="min-h-0">
-        <Kart kommune={askøy} />
+        <MapView kommune={askøy} />
       </main>
       <aside className="overflow-y-auto border-l p-4">
         <h2 className="mb-2 font-semibold">Valgt tiltaksdel</h2>

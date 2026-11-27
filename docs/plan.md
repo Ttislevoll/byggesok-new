@@ -24,16 +24,18 @@ En fungerende webapp med kart, eiendomssøk, tegneverktøy, beregning og prosjek
 | Kart | OpenLayers i EPSG:25832 |
 | Tester | xUnit mot egen testdatabase, Vitest |
 
+Fil- og mappenavn er på engelsk (`Migrations`, `StatusController`, `MapView`), unntatt når de er oppkalt etter en entitet eller et begrep i domenet (`Prosjekt`, `Eiendom`, `Kommune`).
+
 ```
 backend/
   Byggesok.Api/
     Prosjekter/      prosjekter og tiltaksdeler
     Eiendom/         søk, teiger, forslag fra tegning
-    Karttjenester/   klienter mot offentlige tjenester
-    Database/        DbContext og migreringer
+    MapServices/     klienter mot offentlige tjenester
+    Database/        DbContext og Migrations
   Byggesok.Tests/
 frontend/src/
-  kart/  tegning/  eiendom/  kartlag/  prosjekter/
+  map/  drawing/  eiendom/  layers/  prosjekter/
 ```
 
 ### Datamodell
