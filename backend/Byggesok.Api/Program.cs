@@ -16,6 +16,7 @@ builder.Services.AddMapServices();
 builder.Services.AddScoped<EiendomLookup>();
 builder.Services.AddScoped<EiendomSearch>();
 builder.Services.AddScoped<ProsjektEiendomService>();
+builder.Services.AddScoped<SuggestionService>();
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<SourceUnavailableHandler>();
 

@@ -1,0 +1,86 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<wfs:FeatureCollection xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.opengis.net/wfs/2.0 http://schemas.opengis.net/wfs/2.0/wfs.xsd http://www.opengis.net/gml/3.2 http://schemas.opengis.net/gml/3.2.1/gml.xsd http://skjema.geonorge.no/SOSI/produktspesifikasjon/Matrikkelen-Eiendomskart-Teig/20211101 https://wfs.geonorge.no/skwms1/wfs.matrikkelen-eiendomskart-teig?SERVICE=WFS&amp;VERSION=2.0.0&amp;REQUEST=DescribeFeatureType&amp;OUTPUTFORMAT=text%2Fxml%3B+subtype%3Dgml%2F3.2.1&amp;TYPENAME=app:Teig&amp;NAMESPACES=xmlns(app,http%3A%2F%2Fskjema.geonorge.no%2FSOSI%2Fproduktspesifikasjon%2FMatrikkelen-Eiendomskart-Teig%2F20211101)" xmlns:wfs="http://www.opengis.net/wfs/2.0" timeStamp="2026-11-28T08:02:05Z" xmlns:gml="http://www.opengis.net/gml/3.2" numberMatched="unknown" numberReturned="0">
+  <!--NOTE: numberReturned attribute should be 'unknown' as well, but this would not validate against the current version of the WFS 2.0 schema (change upcoming). See change request (CR 144): https://portal.opengeospatial.org/files?artifact_id=43925.-->
+  <wfs:member>
+    <app:Teig xmlns:app="http://skjema.geonorge.no/SOSI/produktspesifikasjon/Matrikkelen-Eiendomskart-Teig/20211101" gml:id="teig.24171222">
+      <app:identTeig>
+        <app:IdentTeig>
+          <app:teigId>24171222</app:teigId>
+          <app:navnerom>https://data.geonorge.no/sosi/matrikkel/eiendomskart_teig</app:navnerom>
+          <app:versjonId>5</app:versjonId>
+        </app:IdentTeig>
+      </app:identTeig>
+      <app:oppdateringsdato>2020-06-16T01:48:47.114</app:oppdateringsdato>
+      <app:representasjonspunkt>
+        <!--Inlined geometry 'teig.24171222_APP_REPRESENTASJONSPUNKT'-->
+        <gml:Point gml:id="teig.24171222_APP_REPRESENTASJONSPUNKT" srsName="urn:ogc:def:crs:EPSG::25832">
+          <gml:pos>290416.120 6704308.200</gml:pos>
+        </gml:Point>
+      </app:representasjonspunkt>
+      <app:område>
+        <!--Inlined geometry 'teig.24171222_APP_OMRÅDE'-->
+        <gml:Polygon gml:id="teig.24171222_APP_OMRÅDE" srsName="urn:ogc:def:crs:EPSG::25832">
+          <gml:exterior>
+            <gml:LinearRing>
+              <gml:posList>290507.310 6704262.570 290496.650 6704254.040 290485.280 6704241.990 290478.900 6704229.580 290473.690 6704217.940 290464.410 6704206.160 290461.980 6704199.170 290255.350 6704250.060 290220.480 6704258.880 290225.140 6704317.010 290225.850 6704323.620 290236.380 6704424.080 290244.900 6704425.060 290430.910 6704385.940 290433.280 6704386.790 290439.020 6704386.820 290444.130 6704385.210 290451.760 6704385.250 290455.640 6704381.930 290467.170 6704379.700 290474.790 6704377.900 290488.580 6704373.270 290507.050 6704373.910 290536.780 6704367.880 290555.720 6704365.240 290562.630 6704363.630 290572.700 6704360.410 290581.120 6704358.390 290577.100 6704321.570 290548.450 6704302.380 290530.690 6704290.470 290524.780 6704278.020 290518.680 6704272.000 290510.020 6704264.730 290507.310 6704262.570</gml:posList>
+            </gml:LinearRing>
+          </gml:exterior>
+        </gml:Polygon>
+      </app:område>
+      <app:kommunenummer>4627</app:kommunenummer>
+      <app:kommunenavn>ASKØY</app:kommunenavn>
+      <app:matrikkelenhet>
+        <app:Matrikkelenhet>
+          <app:kommunenummer>4627</app:kommunenummer>
+          <app:gardsnummer>9</app:gardsnummer>
+          <app:bruksnummer>11</app:bruksnummer>
+          <app:bruksnavn>KLEPPESTØLEN</app:bruksnavn>
+          <app:matrikkelenhetstype>Grunneiendom</app:matrikkelenhetstype>
+          <app:punktfeste>false</app:punktfeste>
+          <app:avklartEiere>false</app:avklartEiere>
+          <app:avklartAndeler>false</app:avklartAndeler>
+          <app:harAvtaleGrensePunktfeste>false</app:harAvtaleGrensePunktfeste>
+          <app:harAvtaleStedbundenRettighet>false</app:harAvtaleStedbundenRettighet>
+          <app:harGrunnforurensing>false</app:harGrunnforurensing>
+          <app:harKulturminne>false</app:harKulturminne>
+          <app:harRegistrertGrunnerverv>false</app:harRegistrertGrunnerverv>
+          <app:harRegistrertJordskifteKrevd>false</app:harRegistrertJordskifteKrevd>
+          <app:matrikkelenhetId>23494872</app:matrikkelenhetId>
+          <app:uuidMatrikkelenhet>9b9f1641-a7a9-5685-a941-b2f609271c1f</app:uuidMatrikkelenhet>
+        </app:Matrikkelenhet>
+      </app:matrikkelenhet>
+      <app:matrikkelenhet>
+        <app:Matrikkelenhet>
+          <app:kommunenummer>4627</app:kommunenummer>
+          <app:gardsnummer>9</app:gardsnummer>
+          <app:bruksnummer>10</app:bruksnummer>
+          <app:bruksnavn>FREDBO</app:bruksnavn>
+          <app:matrikkelenhetstype>Grunneiendom</app:matrikkelenhetstype>
+          <app:punktfeste>false</app:punktfeste>
+          <app:avklartEiere>false</app:avklartEiere>
+          <app:avklartAndeler>false</app:avklartAndeler>
+          <app:harAvtaleGrensePunktfeste>false</app:harAvtaleGrensePunktfeste>
+          <app:harAvtaleStedbundenRettighet>false</app:harAvtaleStedbundenRettighet>
+          <app:harGrunnforurensing>false</app:harGrunnforurensing>
+          <app:harKulturminne>false</app:harKulturminne>
+          <app:harRegistrertGrunnerverv>false</app:harRegistrertGrunnerverv>
+          <app:harRegistrertJordskifteKrevd>false</app:harRegistrertJordskifteKrevd>
+          <app:matrikkelenhetId>23494871</app:matrikkelenhetId>
+          <app:uuidMatrikkelenhet>7f981826-0564-521e-b2ff-4770dacb7912</app:uuidMatrikkelenhet>
+        </app:Matrikkelenhet>
+      </app:matrikkelenhet>
+      <app:matrikkelnummerTekst>9/10-11</app:matrikkelnummerTekst>
+      <app:teigMedFlereMatrikkelenheter>true</app:teigMedFlereMatrikkelenheter>
+      <app:tvist>false</app:tvist>
+      <app:uregistrertJordsameie>false</app:uregistrertJordsameie>
+      <app:avklartEiere>false</app:avklartEiere>
+      <app:teigareal>
+        <app:Areal>
+          <app:lagretBeregnetAreal>52647.7</app:lagretBeregnetAreal>
+        </app:Areal>
+      </app:teigareal>
+      <app:noyaktighetsklasseTeig>Gult</app:noyaktighetsklasseTeig>
+      <app:uuidTeig>9b402b4b-b5b4-54ad-8487-6750caa3277a</app:uuidTeig>
+    </app:Teig>
+  </wfs:member>
+</wfs:FeatureCollection>

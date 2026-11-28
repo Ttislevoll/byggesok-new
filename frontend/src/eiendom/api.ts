@@ -13,7 +13,7 @@ export type Teig = {
 export type Eiendom = Matrikkel & { adresser: string[]; teiger: Teig[] }
 export type Oppslag = Eiendom & { kommunenavn: string }
 /** Hvordan en eiendom ble valgt */
-export type NyEiendom = Matrikkel & { kilde: 'søk' | 'kart' }
+export type NyEiendom = Matrikkel & { kilde: 'søk' | 'kart' | 'forslag' }
 export type LagretEiendom = Eiendom & { id: string; hentet: string }
 
 /** adressetekst er null for en eiendom uten adresse */
@@ -51,3 +51,16 @@ export const leggTilEiendom = async (prosjektId: string, ny: NyEiendom): Promise
 export const fjernEiendom = async (prosjektId: string, id: string) => {
   await kall(`/api/prosjekter/${prosjektId}/eiendommer/${id}`, 'DELETE')
 }
+
+/** En berørt eiendom som ikke er i prosjektet */
+export type Forslag = Matrikkel & {
+  /** null når adressene ikke kunne hentes */
+  adresser: string[] | null
+  /** Tiltaksdelene som berører eiendommen */
+  tiltaksdeler: string[]
+}
+/** ufullstendig betyr at det kan finnes flere berørte eiendommer */
+export type Forslagsliste = { forslag: Forslag[]; ufullstendig: boolean }
+
+export const hentForslag = async (prosjektId: string, signal?: AbortSignal): Promise<Forslagsliste> =>
+  (await kall(`/api/prosjekter/${prosjektId}/forslag`, 'GET', undefined, signal)).json()

@@ -1,5 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useRef, useState } from 'react'
+import { oppdaterForslag } from '@/eiendom/queries'
 import {
   endreTiltaksdel,
   opprettTiltaksdel,
@@ -42,12 +43,14 @@ export function useTiltaksdelChanges(prosjektId: string) {
 
   const liste = () => klient.getQueryData(nøkkel) ?? []
   const finn = (id: string) => liste().find((d) => d.id === id)
-  const oppdater = () =>
-    Promise.all([
+  const oppdater = async () => {
+    await Promise.all([
       klient.invalidateQueries({ queryKey: nøkkel }),
       // «Sist endret» på forsiden
       klient.invalidateQueries({ queryKey: ['prosjekter'] }),
     ])
+    oppdaterForslag(klient, prosjektId)
+  }
 
   /**
    * Gjør tiltaksdelen lik `ønsket` og lagrer. `null` sletter den.

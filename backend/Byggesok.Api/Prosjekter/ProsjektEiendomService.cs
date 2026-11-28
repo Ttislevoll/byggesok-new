@@ -12,7 +12,7 @@ public record NyEiendom(
     [Range(1, int.MaxValue)] int Gnr,
     [Range(1, int.MaxValue)] int Bnr,
     [Range(0, int.MaxValue)] int Festenr = 0,
-    [AllowedValues("søk", "kart")] string Kilde = "søk")
+    [AllowedValues("søk", "kart", "forslag")] string Kilde = "søk")
 {
     public Matrikkel Matrikkel() => new(Kommunenummer, Gnr, Bnr, Festenr);
 }
