@@ -3,6 +3,7 @@ import { Fragment } from 'react'
 import { useNavigate, useParams } from 'react-router'
 import { Tiltaksdeler } from '@/drawing/Tiltaksdeler'
 import { ProsjektEiendommer } from '@/eiendom/ProsjektEiendommer'
+import { PlanProposals } from '@/plans/PlanProposals'
 import { hentProsjekter } from './api'
 import { ProsjektDetails } from './ProsjektDetails'
 import { useStartExtent } from './useStartExtent'
@@ -25,6 +26,7 @@ export function ProsjektPage() {
         <ProsjektDetails prosjekt={prosjekt} onSlettet={() => naviger('/', { state: { slettet: true } })} />
         <ProsjektEiendommer prosjekt={prosjekt} />
         <Tiltaksdeler prosjektId={prosjekt.id} />
+        <PlanProposals prosjektId={prosjekt.id} harEiendommer={prosjekt.eiendommer.length > 0} />
         <StartExtent prosjektId={prosjekt.id} />
       </Fragment>
     )
