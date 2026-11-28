@@ -8,10 +8,13 @@ public static class MapServiceRegistration
         Legg<EiendomClient>(services, "https://api.kartverket.no/eiendom/v1/");
         Legg<KommuneClient>(services, "https://ws.geonorge.no/kommuneinfo/v1/");
         Legg<TeigClient>(services, "https://wfs.geonorge.no/skwms1/wfs.matrikkelen-eiendomskart-teig");
+        // Navnet sier bare hvilken app som spør
+        Legg<PlanProposalClient>(services, "https://nap.ft.dibk.no/services/wms/")
+            .ConfigureHttpClient(klient => klient.DefaultRequestHeaders.UserAgent.ParseAdd("Byggesok"));
         return services;
     }
 
-    private static void Legg<T>(IServiceCollection services, string adresse) where T : class =>
+    private static IHttpClientBuilder Legg<T>(IServiceCollection services, string adresse) where T : class =>
         services.AddHttpClient<T>(klient =>
         {
             klient.BaseAddress = new Uri(adresse);

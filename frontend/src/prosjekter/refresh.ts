@@ -1,6 +1,7 @@
 import type { QueryClient } from '@tanstack/react-query'
 import { tiltaksdelvalg } from '@/drawing/queries'
 import { eiendomsvalg, merkTegningenEndret, oppdaterForslag } from '@/eiendom/queries'
+import { oppdaterPlanforslag } from '@/plans/queries'
 
 /** Hva som må hentes på nytt etter en endring i et prosjekt. */
 
@@ -32,6 +33,7 @@ export async function oppdaterEtterTegning(klient: QueryClient, prosjektId: stri
     oppdaterProsjekter(klient),
   ])
   oppdaterForslag(klient, prosjektId)
+  oppdaterPlanforslag(klient, prosjektId)
 }
 
 /** Etter at en eiendom er lagt til eller fjernet. Venter ikke på lagringer som pågår. */
@@ -45,4 +47,5 @@ export async function oppdaterEtterEiendom(klient: QueryClient, prosjektId: stri
     klient.invalidateQueries({ queryKey: tiltaksdelvalg(prosjektId).queryKey }),
   )
   oppdaterForslag(klient, prosjektId)
+  oppdaterPlanforslag(klient, prosjektId)
 }
