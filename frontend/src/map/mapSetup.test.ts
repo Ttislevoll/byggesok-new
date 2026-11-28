@@ -1,5 +1,5 @@
-import { expect, test } from 'vitest'
-import { kanVelges, lagBakgrunnskart, lagKartvisning, norge, teigFeatures, utstrekning } from './mapSetup'
+import { expect, test, vi } from 'vitest'
+import { kanVelges, lagBakgrunnskart, lagKartvisning, lagPlanlag, norge, tegnforklaring, teigFeatures, utstrekning } from './mapSetup'
 
 // Forventede verdier er regnet ut for hånd fra Kartverkets WMTSCapabilities for utm32n:
 // øvre venstre hjørne (-2000000, 9045984), og flisbredde 1354 m på nivå 12.
@@ -46,4 +46,95 @@ test('teiger tegnes med uendrede koordinater, og utsnittet dekker alle', () => {
 test('eiendommer kan velges fra omtrent målestokk 1:5000', () => {
   expect(kanVelges(1.32)).toBe(true)
   expect(kanVelges(2.64)).toBe(false)
+})
+
+/** Ber laget om et kartbilde slik kartet gjør, uten å hente det */
+function kartbilde(lag: ReturnType<typeof lagPlanlag>) {
+  const kilde = lag.getSource()!
+  const bilde = kilde.getImage([291000, 6703000, 291800, 6703600], 1, 1, kilde.getProjection()!)!
+  bilde.load()
+  return bilde.getImage() as HTMLImageElement
+}
+
+// Tjenester og lagnavn fra DiBKs GetCapabilities. Første lag tegnes nederst.
+test.each([
+  ['reguleringsplan', 'reguleringsplaner', 'vertikalniva_2,bebyggelsesplan_vn2'],
+  ['kommuneplan', 'kommuneplaner', 'kommuneplan,kommunedelplan'],
+] as const)('%s hentes fra DiBK i EPSG:25832', (plan, tjeneste, lag) => {
+  const url = new URL(kartbilde(lagPlanlag(plan)).src)
+
+  expect(url.origin + url.pathname).toBe(`https://nap.ft.dibk.no/services/wms/${tjeneste}`)
+  expect(url.searchParams.get('REQUEST')).toBe('GetMap')
+  expect(url.searchParams.get('VERSION')).toBe('1.3.0')
+  expect(url.searchParams.get('LAYERS')).toBe(lag)
+  expect(url.searchParams.get('CRS')).toBe('EPSG:25832')
+  expect(url.searchParams.get('TRANSPARENT')).toBe('TRUE')
+})
+
+test.each(['reguleringsplan', 'kommuneplan'] as const)('%s er av fra start, har 60 prosent dekkevne og oppgir kilden', (plan) => {
+  const lag = lagPlanlag(plan)
+
+  expect(lag.getVisible()).toBe(false)
+  expect(lag.getOpacity()).toBe(0.6)
+  expect(lag.getSource()!.getAttributions()!({} as never)).toEqual(['Kilde: Direktoratet for byggkvalitet og kommunene'])
+})
+
+// GetLegendGraphic tar bare ett lag. Gruppelaget gir hele tegnforklaringen.
+test.each([
+  ['reguleringsplan', 'reguleringsplaner', 'vertikalniva_2'],
+  ['kommuneplan', 'kommuneplaner', 'kommuneplan'],
+] as const)('tegnforklaringen for %s hentes fra samme tjeneste', (plan, tjeneste, lag) => {
+  const url = new URL(tegnforklaring(plan))
+
+  expect(url.origin + url.pathname).toBe(`https://nap.ft.dibk.no/services/wms/${tjeneste}`)
+  expect(url.searchParams.get('REQUEST')).toBe('GetLegendGraphic')
+  expect(url.searchParams.get('FORMAT')).toBe('image/png')
+  expect(url.searchParams.get('LAYER')).toBe(lag)
+})
+
+/** Svaret fra tjenesten: et bilde eller en feil. WMS-feil kommer som XML, så bildet kan ikke leses. */
+async function svar(bilde: HTMLImageElement, type: 'load' | 'error') {
+  bilde.dispatchEvent(new Event(type))
+  await new Promise((ferdig) => setTimeout(ferdig))
+}
+
+/** Verdiene `feilet` har skiftet til */
+function følgFeil(lag: ReturnType<typeof lagPlanlag>) {
+  const skifter: boolean[] = []
+  lag.on('propertychange', (h) => h.key === 'feilet' && skifter.push(lag.get('feilet') as boolean))
+  return skifter
+}
+
+test('et planlag melder fra når kartbildet ikke kommer, og når det kommer igjen', async () => {
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+  const lag = lagPlanlag('kommuneplan')
+  const meldt = følgFeil(lag)
+  lag.setVisible(true)
+
+  await svar(kartbilde(lag), 'error')
+  expect(meldt).toEqual([true])
+
+  const kilde = lag.getSource()!
+  const bilde = kilde.getImage([295000, 6703000, 295800, 6703600], 1, 1, kilde.getProjection()!)!
+  bilde.load()
+  await svar(bilde.getImage() as HTMLImageElement, 'load')
+  expect(meldt).toEqual([true, false])
+})
+
+// OpenLayers henter ikke et mislykket bilde av samme utsnitt på nytt av seg selv
+test('slås et planlag av og på etter en feil, glemmes feilen og kartbildet hentes på nytt', async () => {
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+  const lag = lagPlanlag('reguleringsplan')
+  const meldt = følgFeil(lag)
+  lag.setVisible(true)
+  const feilet = kartbilde(lag)
+  await svar(feilet, 'error')
+
+  lag.setVisible(false)
+  expect(meldt.at(-1)).toBe(false)
+  lag.setVisible(true)
+
+  const nytt = kartbilde(lag)
+  expect(nytt).not.toBe(feilet)
+  expect(nytt.src).toBe(feilet.src)
 })

@@ -11,12 +11,12 @@ import { useStartExtent } from './useStartExtent'
 
 /** Tiltaksdelene og kartlagene deler hva som vises i kartet. */
 function DrawingAndLayers({ prosjektId }: { prosjektId: string }) {
-  const { synlige, visLag } = useLayerVisibility()
+  const { synlige, visLag, feil } = useLayerVisibility()
   const visTiltaksdeler = useCallback(() => visLag('tiltaksdeler', true), [visLag])
   return (
     <>
       <Tiltaksdeler prosjektId={prosjektId} onVisLaget={visTiltaksdeler} />
-      <LayerSection synlige={synlige} onVis={visLag} />
+      <LayerSection synlige={synlige} onVis={visLag} feil={feil} />
     </>
   )
 }

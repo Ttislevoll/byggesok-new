@@ -7,13 +7,18 @@ import type { MapTiltaksdel } from './drawingSetup'
 /** Teigene til én eiendom som er lagt til */
 export type MapEiendom = { id: string; teiger: Teig[] }
 
+/** Vedtatte planer, vist som kartbilder fra DiBK */
+export type Planlag = 'reguleringsplan' | 'kommuneplan'
+
 /** Lagene som kan slås av og på. Forhåndsvisning og fremheving vises uansett. */
-export type Kartlag = 'eiendomsgrenser' | 'eiendommer' | 'tiltaksdeler'
+export type Kartlag = Planlag | 'eiendomsgrenser' | 'eiendommer' | 'tiltaksdeler'
 
 export type Synlighet = Record<Kartlag, boolean>
 
 export type MapContent = {
   synlige: Synlighet
+  /** Kartet melder fra når et planlag uteblir, og når det kommer igjen */
+  onPlanfeil: (plan: Planlag, feilet: boolean) => void
   lagrede: MapEiendom[]
   /** Teiger til et søketreff eller et klikk, ikke nødvendigvis lagt til */
   forhåndsvisning: Teig[]
@@ -56,7 +61,8 @@ export type MapContent = {
 
 export const ingenting: MapContent = {
   // Utgangsstillingen for kartlagene
-  synlige: { eiendomsgrenser: true, eiendommer: true, tiltaksdeler: true },
+  synlige: { kommuneplan: false, reguleringsplan: false, eiendomsgrenser: true, eiendommer: true, tiltaksdeler: true },
+  onPlanfeil: () => {},
   lagrede: [],
   forhåndsvisning: [],
   utsnitt: null,
