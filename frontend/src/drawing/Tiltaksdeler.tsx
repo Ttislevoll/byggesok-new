@@ -234,6 +234,7 @@ export function Tiltaksdeler({ prosjektId }: { prosjektId: string }) {
                 <span className="block text-xs text-muted-foreground">
                   {tiltakstyper[d.tiltakstype]} · {geometrinavn[d.geometri.type]}
                 </span>
+                {d.utenforEiendommene && <span className="block text-xs text-destructive">Utenfor eiendommene</span>}
               </button>
             </li>
           ))}

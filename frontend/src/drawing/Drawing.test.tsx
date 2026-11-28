@@ -750,3 +750,19 @@ test('er både en tegning og felter ulagret, nevner varselet begge', async () =>
   const varsel = await screen.findByRole('dialog', { name: 'Tegningen er ikke lagret' })
   expect(varsel.textContent).toContain('tegningen og det du har skrevet')
 })
+
+test('en tiltaksdel utenfor eiendommene merkes i listen og i høyre kolonne', async () => {
+  vis({ deler: [{ ...lagret, utenforEiendommene: true }, { ...lagret, id: 't2', navn: 'Mur 2', utenforEiendommene: false }] })
+
+  fireEvent.click(await rad())
+
+  const [første, andre] = within(screen.getByRole('list', { name: 'Tiltaksdeler i prosjektet' })).getAllByRole('button')
+  expect(første.textContent).toContain('Utenfor eiendommene')
+  expect(andre.textContent).not.toContain('Utenfor eiendommene')
+  const valgt = screen.getByRole('region', { name: 'Valgt tiltaksdel' })
+  expect(valgt.textContent).toContain('utenfor prosjektets eiendommer')
+
+  fireEvent.click(andre)
+
+  expect(valgt.textContent).not.toContain('utenfor prosjektets eiendommer')
+})

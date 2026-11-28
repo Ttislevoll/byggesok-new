@@ -261,6 +261,84 @@ public class TiltaksdelTests(TestApp app) : IClassFixture<TestApp>
         Assert.Equal(HttpStatusCode.NotFound, (await Lagre(klient, url, Punkt)).StatusCode);
     }
 
+    // Teigen til 8/900, og 8/899 øst for den
+    private const string Innenfor = """{"type":"linje","koordinater":[[291062,6704335],[291060,6704340]]}""";
+    private const string InnOgUt = """{"type":"linje","koordinater":[[291062,6704337],[291100,6704337]]}""";
+
+    [Fact]
+    public async Task En_tiltaksdel_som_går_utenfor_teigkopiene_merkes()
+    {
+        var klient = app.CreateClient();
+        var url = await NyttProsjekt(klient);
+        await LeggTilEiendom(klient, url, bnr: 900);
+        await Lagre(klient, url, Innenfor);
+        await Lagre(klient, url, InnOgUt, "Mur 2");
+
+        Assert.Equal([false, true], await Utenfor(klient, url));
+    }
+
+    [Fact]
+    public async Task Naboteiger_i_prosjektet_regnes_under_ett()
+    {
+        var klient = app.CreateClient();
+        var url = await NyttProsjekt(klient);
+        await LeggTilEiendom(klient, url, bnr: 900);
+        // Går fra 8/900 og inn på 8/899
+        await Lagre(klient, url, """{"type":"linje","koordinater":[[291062,6704337],[291070,6704345]]}""");
+        Assert.Equal([true], await Utenfor(klient, url));
+
+        await LeggTilEiendom(klient, url, bnr: 899);
+
+        Assert.Equal([false], await Utenfor(klient, url));
+    }
+
+    [Theory]
+    // Et hjørne på teiggrensen, og midt på en grenselinje
+    [InlineData("""{"type":"punkt","koordinater":[291074.42,6704324.16]}""", false)]
+    [InlineData("""{"type":"linje","koordinater":[[291074.42,6704324.16],[291068.46,6704335.71]]}""", false)]
+    // En desimeter utenfor hjørnet
+    [InlineData("""{"type":"punkt","koordinater":[291074.52,6704324.16]}""", true)]
+    [InlineData("""{"type":"flate","koordinater":[[[291062,6704335],[291063,6704335],[291063,6704336],[291062,6704335]]]}""", false)]
+    [InlineData("""{"type":"flate","koordinater":[[[291000,6704300],[291100,6704300],[291100,6704400],[291000,6704300]]]}""", true)]
+    public async Task Grensen_regnes_med_til_eiendommen_uten_sikkerhetsavstand(string geometri, bool utenfor)
+    {
+        var klient = app.CreateClient();
+        var url = await NyttProsjekt(klient);
+        await LeggTilEiendom(klient, url, bnr: 900);
+
+        // Svaret på lagringen sier det samme som listen
+        var svar = await (await Lagre(klient, url, geometri)).Content.ReadFromJsonAsync<JsonElement>();
+
+        Assert.Equal(utenfor, svar.GetProperty("utenforEiendommene").GetBoolean());
+        Assert.Equal([utenfor], await Utenfor(klient, url));
+    }
+
+    [Fact]
+    public async Task Uten_eiendommer_merkes_ingenting()
+    {
+        var klient = app.CreateClient();
+        var url = await NyttProsjekt(klient);
+        await Lagre(klient, url, InnOgUt);
+        Assert.Equal([false], await Utenfor(klient, url));
+
+        await LeggTilEiendom(klient, url, bnr: 900);
+        Assert.Equal([true], await Utenfor(klient, url));
+        var eiendommer = url.Replace("/tiltaksdeler", "/eiendommer");
+        var id = await klient.GetFromJsonAsync<JsonElement>(eiendommer);
+        await klient.DeleteAsync($"{eiendommer}/{id[0].GetProperty("id").GetString()}");
+
+        Assert.Equal([false], await Utenfor(klient, url));
+    }
+
+    private static async Task LeggTilEiendom(HttpClient klient, string url, int bnr) =>
+        (await klient.PostAsJsonAsync(
+            url.Replace("/tiltaksdeler", "/eiendommer"), new { kommunenummer = "4627", gnr = 8, bnr, festenr = 0 }))
+        .EnsureSuccessStatusCode();
+
+    private static async Task<List<bool>> Utenfor(HttpClient klient, string url) =>
+        (await klient.GetFromJsonAsync<JsonElement>(url))
+        .EnumerateArray().Select(d => d.GetProperty("utenforEiendommene").GetBoolean()).ToList();
+
     private static async Task<string> NyttProsjekt(HttpClient klient)
     {
         var svar = await klient.PostAsJsonAsync("/api/prosjekter", new { navn = "Mur" });

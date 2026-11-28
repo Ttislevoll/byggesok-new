@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, expect, test, vi } from 'vitest'
 import App from '@/App'
@@ -36,10 +36,12 @@ const teig = {
 const eiendom = { ...matrikkel, adresser: ['Kleppevegen 100'], teiger: [teig] }
 const lagret = { ...eiendom, id: 'e1', hentet: '2026-11-27T12:00:00Z' }
 
+const tiltaksdel = { id: 't1', tiltakstype: 'mur', navn: 'Mur 1', geometri: { type: 'punkt', koordinater: [291100, 6704337] } }
+
 /** Simulert backend med ett prosjekt. */
 function vis(
   sti: string,
-  { harEiendom = false, kildenSvikter = false, merknad = null as string | null, utenAdresse = false, iPunktet = [matrikkel], ventPåLagring = null as Promise<void> | null } = {},
+  { harEiendom = false, kildenSvikter = false, merknad = null as string | null, utenAdresse = false, iPunktet = [matrikkel], harTiltaksdel = false, ventPåLagring = null as Promise<void> | null } = {},
 ) {
   const kall: { metode: string; url: string; innhold?: unknown }[] = []
   let eiendommer = harEiendom ? [lagret] : []
@@ -57,7 +59,9 @@ function vis(
     const metode = valg.method ?? 'GET'
     kall.push({ metode, url, innhold: valg.body && JSON.parse(valg.body as string) })
     if (url === '/api/status') return Response.json({ database: true, postgisVersjon: '3.4.2' })
-    if (url.endsWith('/tiltaksdeler')) return Response.json([])
+    // Tiltaksdelen går utenfor teigen, så den merkes når prosjektet har en eiendom
+    if (url.endsWith('/tiltaksdeler'))
+      return Response.json(harTiltaksdel ? [{ ...tiltaksdel, utenforEiendommene: eiendommer.length > 0 }] : [])
     if (url === '/api/kommuner')
       return Response.json([{ kommunenummer: '4627', kommunenavn: 'Askøy', fylkesnavn: 'Vestland' }])
     if (url.startsWith('/api/eiendommer/adresser'))
@@ -300,4 +304,19 @@ test('kortet viser kommune og adresse', async () => {
 
   expect(await screen.findByText('Kleppevegen 100')).toBeTruthy()
   expect(screen.getByText('Askøy')).toBeTruthy()
+})
+
+test('merket «Utenfor eiendommene» oppdateres når eiendommene endres', async () => {
+  vis('/prosjekter/1', { harTiltaksdel: true })
+  await screen.findByRole('button', { name: /^Mur 1/ })
+  expect(screen.queryByText('Utenfor eiendommene')).toBeNull()
+
+  await velgAdresse()
+  trykk('Legg til i prosjekt')
+  expect(await screen.findByText('Utenfor eiendommene')).toBeTruthy()
+
+  fireEvent.click(await screen.findByRole('button', { name: /^4627-8\/900/ }))
+  trykk('Fjern fra prosjektet')
+  trykk('Ja, fjern')
+  await waitFor(() => expect(screen.queryByText('Utenfor eiendommene')).toBeNull())
 })
