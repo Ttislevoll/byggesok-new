@@ -145,7 +145,7 @@ test('en eiendom i en annen kommune vises uten «Legg til»', async () => {
   const [egen, annen] = rader()
 
   expect(within(egen).getByRole('button', { name: 'Legg til' })).toBeTruthy()
-  expect(within(annen).queryByRole('button')).toBeNull()
+  expect(within(annen).queryByRole('button', { name: 'Legg til' })).toBeNull()
   expect(within(annen).getByText('Ligger i en annen kommune enn prosjektet')).toBeTruthy()
 })
 

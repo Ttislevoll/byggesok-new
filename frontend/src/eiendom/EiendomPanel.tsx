@@ -32,9 +32,23 @@ type Props = {
   leggTil: (ny: NyEiendom) => Promise<{ teiger: Teig[] }>
   /** Vises under informasjonen om en valgt eiendom i listen */
   infohandling?: (eiendom: TillagtEiendom, lukk: () => void) => ReactNode
+  /** Vises nederst: forslagene, som deler kartet og valget med panelet */
+  forslagsliste?: (kart: ForslagIKartet) => ReactNode
 }
 
-type Valg = { treff: Matrikkel } | { lagret: string } | null
+/** Det en rad i forslagslisten kan gjøre med kartet */
+export type ForslagIKartet = {
+  valgt: Matrikkel | null
+  /** Eiendomsinfoen om det valgte forslaget */
+  info: ReactNode
+  velg: (forslag: Matrikkel) => void
+  /** Pekeren er over et forslag, eller ikke lenger */
+  pek: (forslag: Matrikkel | null) => void
+  /** Raden er borte, og kartet skal ikke vise den lenger */
+  forlat: (forslag: Matrikkel) => void
+}
+
+type Valg = { treff: Matrikkel } | { forslag: Matrikkel } | { lagret: string } | null
 
 const ingen: never[] = []
 
@@ -47,8 +61,12 @@ export function EiendomPanel({ eiendommer, lastet, listefeil, kommunenummer, kom
   // Nytt nummer gir et tomt søkefelt
   const [søkNummer, setSøkNummer] = useState(0)
   const [boks] = useState(() => document.createElement('div'))
+  const [pekt, setPekt] = useState<Matrikkel | null>(null)
 
-  const treff = valg && 'treff' in valg ? valg.treff : null
+  const valgtForslag = valg && 'forslag' in valg ? valg.forslag : null
+  // Et søketreff eller et forslag: begge slås opp, vises og zoomes til
+  const treff = valg && 'treff' in valg ? valg.treff : valgtForslag
+  const pektOppslag = useOppslag(pekt)
   const oppslag = useOppslag(treff)
   const funnet = treff ? oppslag.data : undefined
   const valgtLagret = valg && 'lagret' in valg ? eiendommer.find((e) => e.id === valg.lagret) : undefined
@@ -90,7 +108,12 @@ export function EiendomPanel({ eiendommer, lastet, listefeil, kommunenummer, kom
     setValg(nytt)
   }
 
-  // Zoomer til et søketreff når teigene er hentet. Ny liste, så det skjer også når samme treff velges igjen.
+  const forlat = useCallback((forslag: Matrikkel) => {
+    setPekt((nå) => (nå && sammeEiendom(nå, forslag) ? null : nå))
+    setValg((nå) => (nå && 'forslag' in nå && sammeEiendom(nå.forslag, forslag) ? null : nå))
+  }, [])
+
+  // Zoomer til et søketreff eller forslag når teigene er hentet. Ny liste, så det skjer også når samme treff velges igjen.
   const [zoometTil, setZoometTil] = useState<Valg>(null)
   if (funnet && zoometTil !== valg) {
     setZoometTil(valg)
@@ -111,10 +134,20 @@ export function EiendomPanel({ eiendommer, lastet, listefeil, kommunenummer, kom
     [glemFeil, setValg, setPunkt],
   )
   const iBoksen = useMemo(() => (punkt ? { posisjon: punkt, element: boks } : null), [punkt, boks])
+  const fremhevedeTeiger = pektOppslag.data?.teiger ?? ingen
   useMapContent(
     useMemo(
-      () => ({ lagrede, forhåndsvisning, utsnitt, fremhevet, boks: iBoksen, onKlikk, onHover: setFremhevet }),
-      [lagrede, forhåndsvisning, utsnitt, fremhevet, iBoksen, onKlikk],
+      () => ({
+        lagrede,
+        forhåndsvisning,
+        utsnitt,
+        fremhevet,
+        fremhevedeTeiger,
+        boks: iBoksen,
+        onKlikk,
+        onHover: setFremhevet,
+      }),
+      [lagrede, forhåndsvisning, utsnitt, fremhevet, fremhevedeTeiger, iBoksen, onKlikk],
     ),
   )
 
@@ -173,8 +206,8 @@ export function EiendomPanel({ eiendommer, lastet, listefeil, kommunenummer, kom
           Eiendommen ble ikke lagt til{forklaring(tillegg.error) && `. ${forklaring(tillegg.error)}`}
         </p>
       )}
-      <OppslagStatus henter={oppslag.isFetching} feil={oppslag.error} />
-      {funnet && (
+      {!valgtForslag && <OppslagStatus henter={oppslag.isFetching} feil={oppslag.error} />}
+      {!valgtForslag && funnet && (
         <EiendomInfo eiendom={funnet} kommunenavn={funnet.kommunenavn}>
           {finnes(funnet) ? (
             <p>Ligger i prosjektet</p>
@@ -189,10 +222,26 @@ export function EiendomPanel({ eiendommer, lastet, listefeil, kommunenummer, kom
   )
   // Uten eiendommer står søket øverst. Nøklene gjør at søket beholder teksten når det flytter seg.
   const tom = lastet && eiendommer.length === 0
+  const forslag = (
+    <Fragment key="forslag">
+      {handlinger.forslagsliste?.({
+        valgt: valgtForslag,
+        info: valgtForslag && (
+          <>
+            <OppslagStatus henter={oppslag.isFetching} feil={oppslag.error} />
+            {funnet && <EiendomInfo eiendom={funnet} kommunenavn={funnet.kommunenavn} />}
+          </>
+        ),
+        velg: (forslag) => velg({ forslag }),
+        pek: setPekt,
+        forlat,
+      })}
+    </Fragment>
+  )
 
   return (
     <>
-      {tom ? [søk, liste] : [liste, valgtInfo, søk]}
+      {tom ? [søk, liste, forslag] : [liste, valgtInfo, søk, forslag]}
 
       {punkt &&
         createPortal(

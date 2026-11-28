@@ -31,7 +31,7 @@ export function MapView(innhold: MapContent) {
   const { lagrede, forhåndsvisning, utsnitt, startutsnitt, fremhevet, boks, onKlikk, onHover } = innhold
   const { redigering, onRedigert, onFerdig, onAngre, onGjørOm, senterPå } = innhold
   const { tiltaksdeler, valgtTiltaksdel, verktøy, kartmelding, onVerktøy, onPåbegynt, onTegnet, onVelgTiltaksdel } = innhold
-  const { måling, onMål } = innhold
+  const { måling, onMål, fremhevedeTeiger } = innhold
   const [målt, setMålt] = useState<Geometri | null>(null)
   const [lag] = useState(() => ({
     lagrede: lagTeiglag('lagrede'),
@@ -113,8 +113,8 @@ export function MapView(innhold: MapContent) {
   useEffect(() => {
     const kilde = lag.fremhevet.getSource()!
     kilde.clear()
-    kilde.addFeatures(teigFeatures(lagrede.find((e) => e.id === fremhevet)?.teiger ?? []))
-  }, [lag, lagrede, fremhevet])
+    kilde.addFeatures(teigFeatures(lagrede.find((e) => e.id === fremhevet)?.teiger ?? fremhevedeTeiger))
+  }, [lag, lagrede, fremhevet, fremhevedeTeiger])
 
   useEffect(() => {
     const kilde = lag.tiltaksdeler.getSource()!

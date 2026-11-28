@@ -31,33 +31,34 @@ export function ProsjektEiendommer({ prosjekt }: { prosjekt: Prosjekt }) {
   }
 
   return (
-    <>
-      <EiendomPanel
-        eiendommer={eiendommer.data ?? ingen}
-        lastet={eiendommer.data !== undefined}
-        listefeil={eiendommer.isError}
-        kommunenummer={prosjekt.kommunenummer}
-        kommunenavn={prosjekt.kommunenavn}
-        leggTil={leggTil}
-        infohandling={(eiendom, lukk) => (
-          <RemoveEiendom
-            key={eiendom.id}
-            prosjektId={prosjekt.id}
-            eiendom={eiendom as LagretEiendom}
-            onFjernet={async () => {
-              lukk()
-              await oppdater()
-            }}
-          />
-        )}
-      />
-      <SuggestionList
-        prosjektId={prosjekt.id}
-        eiendommer={eiendommer.data ?? ingen}
-        kommunenummer={prosjekt.kommunenummer}
-        leggTil={leggTil}
-      />
-    </>
+    <EiendomPanel
+      eiendommer={eiendommer.data ?? ingen}
+      lastet={eiendommer.data !== undefined}
+      listefeil={eiendommer.isError}
+      kommunenummer={prosjekt.kommunenummer}
+      kommunenavn={prosjekt.kommunenavn}
+      leggTil={leggTil}
+      infohandling={(eiendom, lukk) => (
+        <RemoveEiendom
+          key={eiendom.id}
+          prosjektId={prosjekt.id}
+          eiendom={eiendom as LagretEiendom}
+          onFjernet={async () => {
+            lukk()
+            await oppdater()
+          }}
+        />
+      )}
+      forslagsliste={(kart) => (
+        <SuggestionList
+          prosjektId={prosjekt.id}
+          eiendommer={eiendommer.data ?? ingen}
+          kommunenummer={prosjekt.kommunenummer}
+          leggTil={leggTil}
+          kart={kart}
+        />
+      )}
+    />
   )
 }
 
