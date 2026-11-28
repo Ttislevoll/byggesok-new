@@ -1,9 +1,10 @@
-import { useIsMutating, useMutation, useQuery } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
 import { Button } from '@/components/ui/button'
 import { tiltaksdelvalg } from '@/drawing/queries'
 import { forklaring } from '@/lib/request'
 import { matrikkeltekst, sammeEiendom, type Forslag, type Matrikkel, type NyEiendom } from './api'
 import { forslagsvalg } from './queries'
+import { useSuggestionAdds } from './useSuggestionAdds'
 
 type Props = {
   prosjektId: string
@@ -17,6 +18,7 @@ type Props = {
 export function SuggestionList({ prosjektId, eiendommer, kommunenummer, leggTil }: Props) {
   const hentet = useQuery(forslagsvalg(prosjektId))
   const deler = useQuery(tiltaksdelvalg(prosjektId)).data ?? []
+  const tillegg = useSuggestionAdds(prosjektId, leggTil)
 
   // Svaret kan være eldre enn det som nettopp er lagt til eller slettet
   const rader = (hentet.data?.forslag ?? [])
@@ -27,6 +29,10 @@ export function SuggestionList({ prosjektId, eiendommer, kommunenummer, leggTil 
     }))
     .filter((rad) => rad.navn.length > 0)
   const ufullstendig = hentet.data?.ufullstendig ?? false
+  const annenKommune = (f: Forslag) => kommunenummer !== null && f.kommunenummer !== kommunenummer
+  const kanLeggesTil = rader.map((rad) => rad.forslag).filter((f) => !annenKommune(f))
+  // Den første eiendommen bestemmer kommunen, så uten den kan det ikke velges mellom flere
+  const flereKommuner = new Set(kanLeggesTil.map((f) => f.kommunenummer)).size > 1
 
   // Uten tiltaksdeler er det ingenting å vente på
   const henter = hentet.isPending && hentet.isFetching && deler.length > 0
@@ -59,15 +65,21 @@ export function SuggestionList({ prosjektId, eiendommer, kommunenummer, leggTil 
           )}
           {(ufullstendig || rader.some((rad) => rad.forslag.adresser === null)) && prøvIgjen}
           <p className="text-xs text-muted-foreground">Matrikkelgrensene kan være upresise.</p>
+          {kanLeggesTil.length > 0 && !flereKommuner && (
+            <Button size="sm" disabled={tillegg.opptatt} onClick={() => tillegg.leggTil(kanLeggesTil)}>
+              Legg til alle
+            </Button>
+          )}
           <ul aria-label="Forslag" className="flex w-full flex-col gap-1">
             {rader.map(({ forslag, navn }) => (
               <Rad
                 key={matrikkeltekst(forslag)}
-                prosjektId={prosjektId}
                 forslag={forslag}
                 navn={navn}
-                annenKommune={kommunenummer !== null && forslag.kommunenummer !== kommunenummer}
-                leggTil={leggTil}
+                annenKommune={annenKommune(forslag)}
+                opptatt={tillegg.opptatt}
+                feil={tillegg.feil.get(matrikkeltekst(forslag))}
+                onLeggTil={() => tillegg.leggTil([forslag])}
               />
             ))}
           </ul>
@@ -77,21 +89,18 @@ export function SuggestionList({ prosjektId, eiendommer, kommunenummer, leggTil 
   )
 }
 
-type RadProps = Pick<Props, 'prosjektId' | 'leggTil'> & {
+type RadProps = {
   forslag: Forslag
   navn: string[]
   annenKommune: boolean
+  opptatt: boolean
+  /** Hvorfor siste tillegg sviktet */
+  feil?: Error
+  onLeggTil: () => void
 }
 
-function Rad({ prosjektId, forslag, navn, annenKommune, leggTil }: RadProps) {
-  const mutationKey = ['forslag-tillegg', prosjektId]
-  const { kommunenummer, gnr, bnr, festenr, adresser } = forslag
-  const tillegg = useMutation({
-    mutationKey,
-    mutationFn: () => leggTil({ kommunenummer, gnr, bnr, festenr, kilde: 'forslag' }),
-  })
-  // Ett tillegg om gangen
-  const opptatt = useIsMutating({ mutationKey }) > 0
+function Rad({ forslag, navn, annenKommune, opptatt, feil, onLeggTil }: RadProps) {
+  const { adresser } = forslag
 
   return (
     <li className="flex flex-col gap-1 rounded-md border bg-background px-2 py-1">
@@ -104,15 +113,15 @@ function Rad({ prosjektId, forslag, navn, annenKommune, leggTil }: RadProps) {
           <span className="block text-xs text-muted-foreground">Berøres av {navn.join(', ')}</span>
         </div>
         {!annenKommune && (
-          <Button size="sm" variant="outline" disabled={opptatt} onClick={() => tillegg.mutate()}>
+          <Button size="sm" variant="outline" disabled={opptatt} onClick={onLeggTil}>
             Legg til
           </Button>
         )}
       </div>
       {annenKommune && <p className="text-xs">Ligger i en annen kommune enn prosjektet</p>}
-      {tillegg.isError && (
+      {feil && (
         <p role="alert" className="text-destructive">
-          Eiendommen ble ikke lagt til{forklaring(tillegg.error) && `. ${forklaring(tillegg.error)}`}
+          Eiendommen ble ikke lagt til{forklaring(feil) && `. ${forklaring(feil)}`}
         </p>
       )}
     </li>
