@@ -1,6 +1,7 @@
 using Byggesok.Api.Database;
 using Byggesok.Api.Eiendom;
 using Byggesok.Api.MapServices;
+using Byggesok.Api.Plans;
 using Byggesok.Api.Prosjekter;
 using Microsoft.EntityFrameworkCore;
 
@@ -17,6 +18,7 @@ builder.Services.AddScoped<EiendomLookup>();
 builder.Services.AddScoped<EiendomSearch>();
 builder.Services.AddScoped<ProsjektEiendomService>();
 builder.Services.AddScoped<SuggestionService>();
+builder.Services.AddScoped<PlanProposalService>();
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<SourceUnavailableHandler>();
 

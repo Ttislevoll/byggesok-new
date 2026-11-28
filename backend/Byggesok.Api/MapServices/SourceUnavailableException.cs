@@ -4,7 +4,8 @@ using System.Text.Json;
 namespace Byggesok.Api.MapServices;
 
 /// <summary>En offentlig tjeneste svarte ikke, eller svarte med noe vi ikke forstår.</summary>
-public class SourceUnavailableException(Exception indre) : Exception("Får ikke svar fra Kartverket", indre);
+public class SourceUnavailableException(Exception indre, string kilde = "Kartverket")
+    : Exception($"Får ikke svar fra {kilde}", indre);
 
 internal static class SourceRequest
 {

@@ -17,8 +17,16 @@ public class FakeKartverket : HttpMessageHandler
     /// <summary>XML-innholdet i hvert WFS-kall.</summary>
     public ConcurrentQueue<string> WfsKall { get; } = new();
 
+    /// <summary>DiBKs svar på hvert oppslag etter planforslag. Uten planer til vanlig.</summary>
+    public Func<Uri, HttpResponseMessage> Plan { get; set; } = IngenPlaner;
+
+    /// <summary>User-Agent i hvert kall til DiBK.</summary>
+    public ConcurrentQueue<string> PlanAvsendere { get; } = new();
+
     public void Nullstill()
     {
+        Plan = IngenPlaner;
+        PlanAvsendere.Clear();
         AdresserSvikter = false;
         Wfs = IngenTeiger;
         WfsKall.Clear();
@@ -31,6 +39,11 @@ public class FakeKartverket : HttpMessageHandler
     private static HttpResponseMessage IngenTeiger(string forespørsel) =>
         Xml("""<wfs:FeatureCollection xmlns:wfs="http://www.opengis.net/wfs/2.0"/>""");
 
+    public static HttpResponseMessage Json(string json) => Svar(json);
+
+    private static HttpResponseMessage IngenPlaner(Uri url) =>
+        Svar("""{"type":"FeatureCollection","features":[],"crs":null}""");
+
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
     {
         var url = request.RequestUri!;
@@ -40,6 +53,12 @@ public class FakeKartverket : HttpMessageHandler
             var forespørsel = await request.Content!.ReadAsStringAsync(ct);
             WfsKall.Enqueue(forespørsel);
             return Wfs(forespørsel);
+        }
+
+        if (url.Host == "nap.ft.dibk.no")
+        {
+            PlanAvsendere.Enqueue(request.Headers.UserAgent.ToString());
+            return Plan(url);
         }
 
         var spørring = HttpUtility.ParseQueryString(url.Query);
