@@ -47,3 +47,15 @@ Arealet en tiltaksdel dekker sett ovenfra. Ikke veggflaten, og ikke BYA.
 **Måling**:
 En midlertidig avstand eller et midlertidig areal brukeren måler i kartet. Ikke en tiltaksdel.
 _Avoid_: Måling om oppmåling i terrenget
+
+**Kartlag**:
+En del av kartbildet som brukeren kan slå av og på. Å slå av et kartlag skjuler bare visningen og endrer ingenting i prosjektet.
+
+**Reguleringsplan**:
+Vedtatt detaljert arealplan for et avgrenset område, medregnet eldre bebyggelsesplaner.
+
+**Kommuneplan**:
+Kommunens vedtatte overordnede arealplan: kommuneplanens arealdel og kommunedelplaner.
+
+**Planforslag**:
+En reguleringsplan eller kommuneplan som er foreslått, men ikke vedtatt. Aldri det samme som en gjeldende plan.

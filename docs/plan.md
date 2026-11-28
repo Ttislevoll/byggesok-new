@@ -82,7 +82,7 @@ Norsk grensesnitt for store PC-skjermer.
 | Eiendom fra klikk og tegning | `eiendom/v1/punkt/omrader` | I bruk for klikk |
 | Eiendomsgrenser i kartet | Kartverket WMS Matrikkelkart | I bruk |
 | Berørte eiendommer fra tegning | `wfs.geonorge.no/skwms1/wfs.matrikkelen-eiendomskart-teig` | Skjæring med linje svarer for 4627 |
-| Reguleringsplan og kommuneplan | DiBK NAP WMS | Brukt i gammel demo, ikke sjekket for Askøy |
+| Reguleringsplan, kommuneplan og planforslag | DiBK NAP WMS | Gir bilde over Askøy i 25832. Begrenset til Norge digitalt-parter, se åpne spørsmål |
 ### Trinn
 
 Hvert trinn avsluttes med noe du kan prøve, og testene skal være grønne.
@@ -99,7 +99,7 @@ Hvert trinn avsluttes med noe du kan prøve, og testene skal være grønne.
 | 8 | **Mål og egenskaper**: beregnet lengde og areal, oppgitte mål, murfelter, geometrivisning, måleverktøy | Beregnede og oppgitte verdier kan ikke forveksles |
 | 8b | **Tiltakstyper og generelle felter**: fem tiltakstyper, typen kan byttes, felter etter geometritype | Alle typene kan velges og byttes, og «Oppgitt av deg» gir mening for punkt, linje og flate |
 | 9 | **Forslag fra tegning**: berørte eiendommer, bekreft for å legge til, varsel når noe ligger utenfor prosjektets eiendommer | En kabel over flere eiendommer foreslår alle |
-| 10 | **Kartlag**: av og på for teiger, tiltaksdeler, reguleringsplan og kommuneplan | Planlagene vises riktig plassert på Askøy |
+| 10 | **Kartlag**: av og på for eiendomsgrenser, prosjektets eiendommer, tiltaksdeler, reguleringsplan og kommuneplan, og varsel om planforslag | Planlagene vises riktig plassert på Askøy |
 | 11 | **Avslutning**: «Analyser tiltak», feilmeldinger når kilder er nede, gjennomgang | Hele flyten er prøvd på en ekte eiendom |
 
 ### Avklaringer for trinn 4
@@ -245,6 +245,47 @@ Erstatter det trinn 8 sier om oppgitte felter, murfelter og «Mangler».
 | 9.3 | **Forslag i kartet** | 9.2 | Hover fremhever eiendommen, og klikk zoomer og viser eiendomsinfo med nøyaktighetsklasse. |
 | 9.4 | **Legg til alle** | 9.2 | Alle forslag i prosjektets kommune legges til med ett klikk. Det som feiler, blir stående med melding, og knappen er skjult når et tomt prosjekt har forslag i flere kommuner. |
 
+### Avklaringer for trinn 10
+
+**Tilgang**
+
+- DiBKs plantjenester (NAP WMS) er begrenset til parter i Norge digitalt, og vi er ikke part. Vi bruker dem likevel nå, tar risikoen og endrer senere om DiBK sier nei. Det gjelder også forslagstjenestene. Det ble ikke funnet noen åpen distribusjon av plandataene.
+- Kilden oppgis som «Kilde: Direktoratet for byggkvalitet og kommunene».
+
+**Kartlag**
+
+- Fem lag med av og på, nedenfra og opp: kommuneplan, reguleringsplan, eiendomsgrenser, prosjektets eiendommer og tiltaksdeler. Bakgrunnskartet kan ikke slås av. Forhåndsvisning og fremheving vises uansett.
+- Sammenleggbar seksjon nederst i venstre kolonne, lukket fra start.
+- Planlagene er av og de andre på fra start. Valgene lagres ikke i nettleseren, kan ikke angres og går tilbake til utgangsstillingen når man forlater prosjektet eller laster siden på nytt.
+- Er tiltaksdelene skjult, slås laget på igjen når man starter en tegning eller velger en tiltaksdel i listen.
+- Klikk på en eiendom i kartet virker selv om eiendomsgrensene er skjult.
+
+**Planlagene**
+
+- Reguleringsplan er vertikalnivå 2 og bebyggelsesplaner. Kommuneplan er kommuneplan og kommunedelplan, med kommunedelplanen øverst. Ingen brytere for underlag.
+- Fast dekkevne på 60 %, uten glidebryter.
+- Hvert planlag har tegnforklaring i et eget rullbart vindu.
+- Bare visning. Et klikk gir ingen planinfo; oppslag i plandata hører til milepæl 2.
+- Svikter kilden, sier raden for laget «Får ikke hentet reguleringsplan» eller «Får ikke hentet kommuneplan».
+- Seksjonen sier fast at tomt kart ikke betyr at det ikke finnes en plan, at andre vertikalnivåer ikke vises, og at planforslag ikke vises, så kommunen bør spørres.
+
+**Planforslag**
+
+- Planforslag vises ikke i kartet.
+- Appen sjekker prosjektets eiendommer og tiltaksdeler mot forslagstjenestene for regulerings- og kommuneplan, med samme avgrensning som planlagene. Gruppen «Planer utenfor utvalget» utelates.
+- Funn står i en egen seksjon «Planforslag» i venstre kolonne over kartlagene, skjult når ingenting er funnet. Hver rad viser plannavn, plan-ID, regulerings- eller kommuneplan og planstatus i klartekst, uten lenker.
+- Sjekken tar prøver i punkter og kan bomme på små planområder, så appen sier aldri at det ikke finnes planforslag.
+- Et prosjekt uten eiendommer og tiltaksdeler får bare den faste merknaden.
+- Sjekken kjøres på nytt etter hver lagrede endring, og svaret lagres ikke. Svikter kilden, vises «Får ikke sjekket planforslag» med «Prøv igjen», og et delvis svar sies tydelig fra om.
+
+### Oppgaver for trinn 10
+
+| # | Oppgave | Blokkert av | Ferdig når |
+|---|---|---|---|
+| 10.1 | **Kartlagseksjonen** | Ingen | Eiendomsgrenser, prosjektets eiendommer og tiltaksdeler kan slås av og på i en sammenleggbar seksjon. Skjulte tiltaksdeler kommer tilbake ved tegning og valg, klikk på eiendom virker uansett, og valgene nullstilles når man forlater prosjektet. |
+| 10.2 | **Reguleringsplan og kommuneplan** | 10.1 | Planlagene kan slås på, har 60 % dekkevne, riktig rekkefølge, tegnforklaring, kildehenvisning, feilmelding og faste merknader. Testene viser riktig tjeneste, lag og koordinatsystem, og et kjent sted på Askøy er sammenlignet for hånd med kommunens planinnsyn. |
+| 10.3 | **Varsel om planforslag** | Ingen | Et prosjekt på Askøy viser planforslagene som er funnet for eiendommene og tiltaksdelene, oppdatert etter endringer. Feil og delvis svar vises riktig, og et tomt prosjekt får ingen seksjon. |
+
 ### Risikoer
 
 - **Eiendomsgrenser:** Matrikkelgrenser har varierende nøyaktighet. Appen må ikke fremstille dem som juridisk dokumenterte.
@@ -280,6 +321,7 @@ AI tolker og forklarer. Den lager ikke geografiske eller juridiske fakta.
 
 ## Åpne spørsmål til senere
 
+- Har vi lov til å bruke DiBKs plantjenester uten å være part i Norge digitalt, og hvordan får milepæl 2 tilgang til planenes geometri og egenskaper? Må avklares med DiBK før andre tar appen i bruk.
 - Hvordan få lovlig tilgang til Askøys plandokumenter automatisk (Norkart eller kommunen)? Ingen skraping.
 - Hvilke krav og grenseverdier gjelder for mur? Må komme fra deg eller en fagperson. Se `docs/sjekker-apne-punkter.md` i `byggesok-old`.
 - Hvilken språkmodell og leverandør skal agentene bruke?
