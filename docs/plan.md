@@ -81,6 +81,7 @@ Norsk grensesnitt for store PC-skjermer.
 | Kommuneliste | `ws.geonorge.no/kommuneinfo/v1` | Svarer med listen over kommuner |
 | Eiendom fra klikk og tegning | `eiendom/v1/punkt/omrader` | I bruk for klikk |
 | Eiendomsgrenser i kartet | Kartverket WMS Matrikkelkart | I bruk |
+| Berørte eiendommer fra tegning | `wfs.geonorge.no/skwms1/wfs.matrikkelen-eiendomskart-teig` | Skjæring med linje svarer for 4627 |
 | Reguleringsplan og kommuneplan | DiBK NAP WMS | Brukt i gammel demo, ikke sjekket for Askøy |
 ### Trinn
 
@@ -218,6 +219,31 @@ Erstatter det trinn 8 sier om oppgitte felter, murfelter og «Mangler».
 |---|---|---|---|
 | 8b.1 | **Tiltakstyper** | Ingen | De fem typene kan velges for en ny tegning og byttes senere, med lagring og angre. |
 | 8b.2 | **Felter etter geometritype** | Ingen | Bare feltene i tabellen vises og lagres, og murtype er borte. |
+
+### Avklaringer for trinn 9
+
+- En eiendom er berørt når en tiltaksdel overlapper eller rører en av teigene, uten sikkerhetsavstand eller minste overlapp. Alle matrikkelenheter på en delt teig regnes med, også fester.
+- Berørte eiendommer som ikke er i prosjektet, står i én samlet forslagsliste i venstre kolonne under eiendommene, med antall, uten avkorting og sortert etter gårds- og bruksnummer.
+- Hver rad viser matrikkelnummer, adresse eller «Ingen adresse», tiltaksdelene som berører eiendommen, og «Legg til».
+- Hover fremhever eiendommen i kartet, og klikk zoomer og viser eiendomsinfo.
+- Listen oppdateres etter hver lagrede endring, også angre. Seksjonen skjules når det ikke er noe å foreslå.
+- Et forslag kan ikke avvises, og appen fjerner aldri en eiendom selv.
+- En kort linje sier at matrikkelgrensene kan være upresise.
+- «Legg til» og «Legg til alle» har ingen bekreftelsesdialog. Kartet blir stående.
+- «Legg til alle» legger til én og én. De som lykkes, blir stående, og resten får feilmelding.
+- Prosjektet har fortsatt én kommune. En eiendom i en annen kommune vises uten «Legg til», og «Legg til alle» hopper over den. Har prosjektet ingen kommune og forslagene ligger i flere, skjules «Legg til alle». Støtte for flere kommuner kommer senere.
+- En tiltaksdel merkes når en del av den ligger utenfor prosjektets lagrede teigkopier, både i listen og i høyre kolonne. Et prosjekt uten eiendommer får ikke varsel.
+- Berørte eiendommer finnes med WFS-tjenesten Matrikkelen Eiendomskart Teig. Teigkopiene hentes fortsatt fra `eiendom/v1`.
+- Svikter kilden, vises «Får ikke hentet berørte eiendommer» med «Prøv igjen», og et delvis svar sies tydelig fra om. Tegning og lagring virker som før.
+
+### Oppgaver for trinn 9
+
+| # | Oppgave | Blokkert av | Ferdig når |
+|---|---|---|---|
+| 9.1 | **Varsel utenfor eiendommene** | Ingen | En tiltaksdel som går utenfor de lagrede teigkopiene, merkes i listen og i høyre kolonne. Merket oppdateres når tegningen eller eiendommene endres, og vises ikke i et prosjekt uten eiendommer. |
+| 9.2 | **Forslagsliste** | Ingen | En kabel over flere eiendommer foreslår alle, med adresse og tiltaksdeler, og hver kan legges til. Listen oppdateres etter endringer og angre. Forbehold, annen kommune, feil og delvis svar vises riktig. |
+| 9.3 | **Forslag i kartet** | 9.2 | Hover fremhever eiendommen, og klikk zoomer og viser eiendomsinfo med nøyaktighetsklasse. |
+| 9.4 | **Legg til alle** | 9.2 | Alle forslag i prosjektets kommune legges til med ett klikk. Det som feiler, blir stående med melding, og knappen er skjult når et tomt prosjekt har forslag i flere kommuner. |
 
 ### Risikoer
 
