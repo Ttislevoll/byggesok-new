@@ -216,7 +216,7 @@ export function MapView(innhold: MapContent) {
         onPointerLeave={() => setPeker(null)}
       />
       {!velgbart && (
-        <p className="pointer-events-none absolute top-2 left-1/2 -translate-x-1/2 rounded-md border bg-background/90 px-2 py-1 text-xs">
+        <p className="pointer-events-none absolute bottom-11 left-1/2 -translate-x-1/2 rounded-md border bg-background/90 px-2 py-1 text-xs">
           Zoom inn for å velge eiendom, tegne og redigere
         </p>
       )}

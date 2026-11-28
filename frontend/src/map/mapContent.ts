@@ -81,6 +81,9 @@ export const MapContentContext = createContext<Dispatch<SetStateAction<MapConten
 /** Elementet i høyre kolonne, som siden kan fylle */
 export const RightColumnContext = createContext<HTMLElement | null>(null)
 
+/** Elementet øverst til venstre på kartet, der siden kan legge søket */
+export const MapSearchContext = createContext<HTMLElement | null>(null)
+
 /**
  * Siden bestemmer hva kartet viser. Flere kan bidra, med hver sine felter.
  * `bidrag` må være stabilt mellom visninger (useMemo).

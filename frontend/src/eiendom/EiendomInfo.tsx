@@ -3,9 +3,16 @@ import { matrikkeltekst, type Eiendom } from './api'
 
 const dato = new Intl.DateTimeFormat('nb-NO', { dateStyle: 'long' })
 
-type Props = { eiendom: Eiendom; kommunenavn: string | null; hentet?: string; children?: ReactNode }
+type Props = {
+  eiendom: Eiendom
+  kommunenavn: string | null
+  hentet?: string
+  /** Står inne i en rad som allerede viser matrikkelnummeret */
+  innfelt?: boolean
+  children?: ReactNode
+}
 
-export function EiendomInfo({ eiendom, kommunenavn, hentet, children }: Props) {
+export function EiendomInfo({ eiendom, kommunenavn, hentet, innfelt, children }: Props) {
   const klasser = [...new Set(eiendom.teiger.map((t) => t.nøyaktighetsklasse ?? 'ikke oppgitt'))]
   const rader: [string, string | number][] = [
     ['Kommune', `${kommunenavn ?? ''} (${eiendom.kommunenummer})`.trim()],
@@ -19,8 +26,11 @@ export function EiendomInfo({ eiendom, kommunenavn, hentet, children }: Props) {
   ]
 
   return (
-    <section aria-label="Eiendomsinfo" className="flex flex-col gap-2 rounded-lg border bg-background p-3 text-sm">
-      <h3 className="font-semibold">{matrikkeltekst(eiendom)}</h3>
+    <section
+      aria-label="Eiendomsinfo"
+      className={`flex flex-col gap-2 p-3 text-sm ${innfelt ? 'border-t' : 'rounded-lg border bg-background'}`}
+    >
+      {!innfelt && <h3 className="font-semibold">{matrikkeltekst(eiendom)}</h3>}
       <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
         {rader.map(([navn, verdi]) => (
           <div key={navn} className="contents">

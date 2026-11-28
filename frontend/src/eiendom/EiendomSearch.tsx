@@ -60,12 +60,11 @@ export function EiendomSearch({ kommunenummer, finnes, opptatt, onVelg, onLeggTi
     kommuner.data?.find((k) => k.kommunenummer === nummer)?.kommunenavn ?? `kommune ${nummer}`
 
   return (
-    <section aria-label="Eiendomssøk" className="flex flex-col gap-1 text-sm">
-      <h2 className="text-base font-semibold">Søk etter eiendom</h2>
-      <label htmlFor={id}>Adresse eller gnr/bnr</label>
+    <section aria-label="Eiendomssøk" className="flex flex-col text-sm">
       <Input
-        id={id}
         role="combobox"
+        aria-label="Adresse eller gnr/bnr"
+        placeholder="Søk etter eiendom (adresse, gnr/bnr)"
         autoComplete="off"
         aria-expanded={treff.length > 0}
         aria-controls={`${id}treff`}

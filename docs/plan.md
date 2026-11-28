@@ -65,7 +65,7 @@ Kartvisningen har tre kolonner:
 
 | Venstre | Midten | Høyre |
 |---|---|---|
-| Prosjektinfo, eiendomssøk, tiltakstype, liste over tiltaksdeler, kartlag | Kart, tegneverktøy, måling, zoom | Valgt tiltaksdel, geometri, redigering, plass for analyseresultater, «Analyser tiltak» |
+| Prosjektinfo, eiendomsliste, tiltakstype, liste over tiltaksdeler, kartlag | Kart, eiendomssøk, tegneverktøy, måling, zoom | Valgt tiltaksdel, geometri, redigering, plass for analyseresultater, «Analyser tiltak» |
 
 Alle sider har et toppfelt med navnet «Byggesøk» (midlertidig logo) og «Logg ut», som ikke gjør noe ennå.
 
@@ -123,7 +123,7 @@ Hvert trinn avsluttes med noe du kan prøve, og testene skal være grønne.
 - Backend gjør alle kall mot Kartverket og henter selv teigene når en eiendom legges til.
 - Valg av et treff zoomer til eiendommen, forhåndsviser alle teigene og viser eiendomsinfo med «Legg til i prosjekt». Ingenting lagres før man trykker.
 - Et åpnet prosjekt zoomer til sine eiendommer og tegner dem med en annen stil enn forhåndsvisningen. Klikk i listen zoomer og viser info med hentedato.
-- Søk, valgt treff og eiendomsliste ligger i venstre kolonne. Søket er alltid synlig. Uten eiendommer står det rett under prosjektinfoen, ellers under listen.
+- Søk og valgt treff ligger i en egen boks øverst til venstre på kartet, og søket er alltid synlig. Et valgt treff kan lukkes. Eiendomslisten ligger i venstre kolonne, der et klikk på en eiendom åpner informasjonen inne i raden.
 - En eiendom kan fjernes fra prosjektet, etter bekreftelse.
 - Svikter en av kildene under «Legg til», lagres ingenting, og det vises en feilmelding.
 - Prosjektkortene viser kommunenavn og én adresse per eiendom (gnr/bnr hvis den mangler), maks tre linjer, så «og N til».
