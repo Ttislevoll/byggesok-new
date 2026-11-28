@@ -34,6 +34,8 @@ export type Tiltaksdel = TiltaksdelSkjema & {
   geometri: Geometri
   id: string
   opprettet: string
+  /** Beregnet av backend: en del ligger utenfor prosjektets teigkopier */
+  utenforEiendommene?: boolean
 }
 
 const url = (prosjektId: string) => `/api/prosjekter/${prosjektId}/tiltaksdeler`

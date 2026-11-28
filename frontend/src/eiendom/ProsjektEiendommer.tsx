@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
+import { tiltaksdelvalg } from '@/drawing/queries'
 import type { Prosjekt } from '@/prosjekter/api'
 import { fjernEiendom, leggTilEiendom, matrikkeltekst, type LagretEiendom } from './api'
 import { EiendomPanel } from './EiendomPanel'
@@ -17,6 +18,8 @@ export function ProsjektEiendommer({ prosjekt }: { prosjekt: Prosjekt }) {
     Promise.all([
       klient.invalidateQueries({ queryKey: eiendomsvalg(prosjekt.id).queryKey }),
       klient.invalidateQueries({ queryKey: ['prosjekter'] }),
+      // Hva som ligger utenfor eiendommene
+      klient.invalidateQueries({ queryKey: tiltaksdelvalg(prosjekt.id).queryKey }),
     ])
 
   return (
