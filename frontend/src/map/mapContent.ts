@@ -7,7 +7,13 @@ import type { MapTiltaksdel } from './drawingSetup'
 /** Teigene til én eiendom som er lagt til */
 export type MapEiendom = { id: string; teiger: Teig[] }
 
+/** Lagene som kan slås av og på. Forhåndsvisning og fremheving vises uansett. */
+export type Kartlag = 'eiendomsgrenser' | 'eiendommer' | 'tiltaksdeler'
+
+export type Synlighet = Record<Kartlag, boolean>
+
 export type MapContent = {
+  synlige: Synlighet
   lagrede: MapEiendom[]
   /** Teiger til et søketreff eller et klikk, ikke nødvendigvis lagt til */
   forhåndsvisning: Teig[]
@@ -49,6 +55,8 @@ export type MapContent = {
 }
 
 export const ingenting: MapContent = {
+  // Utgangsstillingen for kartlagene
+  synlige: { eiendomsgrenser: true, eiendommer: true, tiltaksdeler: true },
   lagrede: [],
   forhåndsvisning: [],
   utsnitt: null,

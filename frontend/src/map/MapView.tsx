@@ -1,6 +1,7 @@
 import { defaults as standardKontroller } from 'ol/control/defaults'
 import { boundingExtent } from 'ol/extent'
 import { defaults as standardInteraksjoner } from 'ol/interaction/defaults'
+import type BaseLayer from 'ol/layer/Base'
 import Map from 'ol/Map'
 import Overlay from 'ol/Overlay'
 import 'ol/ol.css'
@@ -9,7 +10,7 @@ import type { Geometri } from '@/drawing/api'
 import { DrawingToolbar } from '@/drawing/DrawingToolbar'
 import { lagTiltaksdellag, nyttSenter, startTegning, tiltaksdelFeature } from './drawingSetup'
 import { startRedigering } from './editingSetup'
-import type { MapContent } from './mapContent'
+import type { Kartlag, MapContent } from './mapContent'
 import {
   kanVelges,
   lagBakgrunnskart,
@@ -32,9 +33,10 @@ export function MapView(innhold: MapContent) {
   const { lagrede, forhåndsvisning, utsnitt, startutsnitt, fremhevet, boks, onKlikk, onHover } = innhold
   const { redigering, onRedigert, onFerdig, onAngre, onGjørOm, senterPå } = innhold
   const { tiltaksdeler, valgtTiltaksdel, verktøy, kartmelding, onVerktøy, onPåbegynt, onTegnet, onVelgTiltaksdel } = innhold
-  const { måling, onMål, fremhevedeTeiger } = innhold
+  const { måling, onMål, fremhevedeTeiger, synlige } = innhold
   const [målt, setMålt] = useState<Geometri | null>(null)
   const [lag] = useState(() => ({
+    eiendomsgrenser: lagEiendomsgrenser(),
     lagrede: lagTeiglag('lagrede'),
     forhåndsvisning: lagTeiglag('forhåndsvisning'),
     fremhevet: lagTeiglag('fremhevet'),
@@ -55,7 +57,7 @@ export function MapView(innhold: MapContent) {
   useEffect(() => {
     const kart = new Map({
       target: element.current!,
-      layers: [lagBakgrunnskart(), lagEiendomsgrenser(), lag.lagrede, lag.forhåndsvisning, lag.fremhevet, lag.tiltaksdeler],
+      layers: [lagBakgrunnskart(), lag.eiendomsgrenser, lag.lagrede, lag.forhåndsvisning, lag.fremhevet, lag.tiltaksdeler],
       view: lagKartvisning(),
       // Må settes selv om det er standardvalg: elementet har tabIndex for piltastene,
       // og da krever Map ellers fokus før musa virker, så første dra blir ignorert.
@@ -100,6 +102,15 @@ export function MapView(innhold: MapContent) {
     kartet.current = kart
     return () => kart.setTarget(undefined)
   }, [lag])
+
+  useEffect(() => {
+    const kartlag: Record<Kartlag, BaseLayer> = {
+      eiendomsgrenser: lag.eiendomsgrenser,
+      eiendommer: lag.lagrede,
+      tiltaksdeler: lag.tiltaksdeler,
+    }
+    for (const [navn, ett] of Object.entries(kartlag)) ett.setVisible(synlige[navn as Kartlag])
+  }, [lag, synlige])
 
   useEffect(() => {
     const kilde = lag.lagrede.getSource()!
@@ -159,7 +170,7 @@ export function MapView(innhold: MapContent) {
 
   useEffect(() => {
     if (!måling) return
-    return startMåling(kartet.current!, lag.tiltaksdeler.getSource()!, måling, {
+    return startMåling(kartet.current!, lag.tiltaksdeler, måling, {
       onMålt: setMålt,
       onAvsluttet: () => onMål(null),
     })

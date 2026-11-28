@@ -1,12 +1,28 @@
 import { useQuery } from '@tanstack/react-query'
-import { Fragment } from 'react'
+import { Fragment, useCallback, type ReactNode } from 'react'
 import { useNavigate, useParams } from 'react-router'
 import { Tiltaksdeler } from '@/drawing/Tiltaksdeler'
 import { ProsjektEiendommer } from '@/eiendom/ProsjektEiendommer'
+import { LayerSection } from '@/layers/LayerSection'
+import { useLayerVisibility } from '@/layers/useLayerVisibility'
 import { PlanProposals } from '@/plans/PlanProposals'
 import { hentProsjekter } from './api'
 import { ProsjektDetails } from './ProsjektDetails'
 import { useStartExtent } from './useStartExtent'
+
+/** Tiltaksdelene og kartlagene deler hva som vises i kartet. */
+function DrawingAndLayers({ prosjektId, children }: { prosjektId: string; children: ReactNode }) {
+  const { synlige, visLag } = useLayerVisibility()
+  const visTiltaksdeler = useCallback(() => visLag('tiltaksdeler', true), [visLag])
+  return (
+    <>
+      <Tiltaksdeler prosjektId={prosjektId} onVisLaget={visTiltaksdeler} />
+      {/* Mellom tegningen og kartlagene, som står nederst */}
+      {children}
+      <LayerSection synlige={synlige} onVis={visLag} />
+    </>
+  )
+}
 
 function StartExtent({ prosjektId }: { prosjektId: string }) {
   useStartExtent(prosjektId)
@@ -25,8 +41,9 @@ export function ProsjektPage() {
       <Fragment key={prosjekt.id}>
         <ProsjektDetails prosjekt={prosjekt} onSlettet={() => naviger('/', { state: { slettet: true } })} />
         <ProsjektEiendommer prosjekt={prosjekt} />
-        <Tiltaksdeler prosjektId={prosjekt.id} />
-        <PlanProposals prosjektId={prosjekt.id} harEiendommer={prosjekt.eiendommer.length > 0} />
+        <DrawingAndLayers prosjektId={prosjekt.id}>
+          <PlanProposals prosjektId={prosjekt.id} harEiendommer={prosjekt.eiendommer.length > 0} />
+        </DrawingAndLayers>
         <StartExtent prosjektId={prosjekt.id} />
       </Fragment>
     )
