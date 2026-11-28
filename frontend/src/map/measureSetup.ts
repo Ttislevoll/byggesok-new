@@ -27,10 +27,11 @@ const strek = new Style({
 
 /**
  * Måling av avstander eller arealer, i alle målestokker. Den siste målingen blir stående til en ny starter.
- * Pekeren fester seg bare til tiltaksdelene i `kilde`. Esc avslutter, Backspace og Ctrl+Z fjerner siste punkt.
+ * Pekeren fester seg bare til tiltaksdelene i `deler`, og ikke mens laget er skjult.
+ * Esc avslutter, Backspace og Ctrl+Z fjerner siste punkt.
  * Returnerer en funksjon som rydder opp.
  */
-export function startMåling(kart: Map, kilde: VectorSource, type: Måletype, hendelser: Hendelser) {
+export function startMåling(kart: Map, deler: VectorLayer<VectorSource>, type: Måletype, hendelser: Hendelser) {
   const form = type === 'areal' ? 'flate' : 'linje'
   const ferdige = new VectorSource()
   const lag = new VectorLayer({
@@ -66,7 +67,8 @@ export function startMåling(kart: Map, kilde: VectorSource, type: Måletype, he
     hendelser.onMålt(null)
   })
   // Må legges til etter Draw, så den får hendelsene først
-  const feste = new Snap({ source: kilde })
+  const feste = new Snap({ source: deler.getSource()! })
+  const følgSynlighet = () => feste.setActive(deler.getVisible())
 
   // Fanges før de andre lytterne: en måling kan ikke angres, så under tegning gjelder Ctrl+Z punktene
   const tast = (hendelse: KeyboardEvent) => {
@@ -82,9 +84,12 @@ export function startMåling(kart: Map, kilde: VectorSource, type: Måletype, he
 
   kart.addInteraction(tegning)
   kart.addInteraction(feste)
+  følgSynlighet()
+  deler.on('change:visible', følgSynlighet)
   window.addEventListener('keydown', tast, true)
   return () => {
     window.removeEventListener('keydown', tast, true)
+    deler.un('change:visible', følgSynlighet)
     kart.removeInteraction(feste)
     kart.removeInteraction(tegning)
     lag.setMap(null)

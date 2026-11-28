@@ -28,8 +28,14 @@ const ingen: never[] = []
 /** Id i kartet for det som er tegnet, men ikke lagret */
 const utkastId = 'ny'
 
+type Props = {
+  prosjektId: string
+  /** Kalles når man skal arbeide med tiltaksdelene, så de ikke er skjult. Må være stabil. */
+  onVisLaget: () => void
+}
+
 /** Tegning, liste og valg av tiltaksdelene i et prosjekt. */
-export function Tiltaksdeler({ prosjektId }: { prosjektId: string }) {
+export function Tiltaksdeler({ prosjektId, onVisLaget }: Props) {
   const endringer = useTiltaksdelChanges(prosjektId)
   const høyre = useContext(RightColumnContext)
   const deler = useQuery(tiltaksdelvalg(prosjektId))
@@ -66,6 +72,7 @@ export function Tiltaksdeler({ prosjektId }: { prosjektId: string }) {
   const rediger = (type: Redigering | null) => {
     setKartmelding(null)
     if (type) {
+      onVisLaget()
       setVerktøy(null)
       setMåling(null)
     }
@@ -157,11 +164,12 @@ export function Tiltaksdeler({ prosjektId }: { prosjektId: string }) {
   const onVerktøy = useCallback((nytt: Geometritype | null) => {
     setKartmelding(null)
     if (nytt) {
+      onVisLaget()
       setRedigert(null)
       setMåling(null)
     }
     setVerktøy(nytt)
-  }, [])
+  }, [onVisLaget])
   const onMål = useCallback((ny: Måletype | null) => {
     setKartmelding(null)
     if (ny) {
@@ -228,7 +236,10 @@ export function Tiltaksdeler({ prosjektId }: { prosjektId: string }) {
                 type="button"
                 aria-pressed={d.id === valgt?.id}
                 className="w-full cursor-pointer rounded-md px-2 py-1 text-left break-words hover:bg-muted aria-pressed:bg-muted"
-                onClick={() => velg(d.id)}
+                onClick={() => {
+                  onVisLaget()
+                  velg(d.id)
+                }}
               >
                 {d.navn}
                 <span className="block text-xs text-muted-foreground">
