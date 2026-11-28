@@ -12,7 +12,7 @@ public record NyEiendom(
     [Range(1, int.MaxValue)] int Gnr,
     [Range(1, int.MaxValue)] int Bnr,
     [Range(0, int.MaxValue)] int Festenr = 0,
-    [AllowedValues("søk", "kart")] string Kilde = "søk")
+    [AllowedValues("søk", "kart", "forslag")] string Kilde = "søk")
 {
     public Matrikkel Matrikkel() => new(Kommunenummer, Gnr, Bnr, Festenr);
 }
@@ -27,8 +27,7 @@ public class ProsjektEiendomService(EiendomLookup oppslag)
         if (prosjekt.Kommunenummer is not null && prosjekt.Kommunenummer != m.Kommunenummer)
             return (null, new(StatusCodes.Status409Conflict, "Eiendommen ligger i en annen kommune enn prosjektet"));
 
-        if (prosjekt.Eiendommer.Any(e => e.Gnr == m.Gnr && e.Bnr == m.Bnr && e.Festenr == m.Festenr
-                                         && e.Kommunenummer == m.Kommunenummer))
+        if (prosjekt.Eiendommer.Any(e => e.Matrikkel() == m))
             return (null, new(StatusCodes.Status409Conflict, "Eiendommen ligger allerede i prosjektet"));
 
         if (await oppslag.Hent(m, ct) is not { } funnet)

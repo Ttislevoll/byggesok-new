@@ -8,9 +8,10 @@ export class RequestError extends Error {
   }
 }
 
-export async function kall(url: string, metode = 'GET', innhold?: unknown) {
+export async function kall(url: string, metode = 'GET', innhold?: unknown, signal?: AbortSignal) {
   const svar = await fetch(url, {
     method: metode,
+    signal,
     headers: innhold === undefined ? undefined : { 'Content-Type': 'application/json' },
     body: innhold === undefined ? undefined : JSON.stringify(innhold),
   })

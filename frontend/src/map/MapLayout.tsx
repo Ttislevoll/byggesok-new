@@ -2,13 +2,14 @@ import { ArrowLeft } from 'lucide-react'
 import { useState } from 'react'
 import { Link, Outlet } from 'react-router'
 import { ServerStatus } from '@/status/ServerStatus'
-import { ingenting, MapContentContext, RightColumnContext } from './mapContent'
+import { ingenting, MapContentContext, MapSearchContext, RightColumnContext } from './mapContent'
 import { MapView } from './MapView'
 
 /** Tre kolonner med kartet i midten. Kartet beholdes når man går mellom sidene som deler det. */
 export function MapLayout() {
   const [innhold, setInnhold] = useState(ingenting)
   const [høyre, setHøyre] = useState<HTMLElement | null>(null)
+  const [søkeplass, setSøkeplass] = useState<HTMLElement | null>(null)
 
   return (
     <div className="grid h-full grid-cols-[20rem_minmax(0,1fr)_22rem] grid-rows-[minmax(0,1fr)]">
@@ -19,15 +20,22 @@ export function MapLayout() {
         </Link>
         <MapContentContext value={setInnhold}>
           <RightColumnContext value={høyre}>
-            <Outlet />
+            <MapSearchContext value={søkeplass}>
+              <Outlet />
+            </MapSearchContext>
           </RightColumnContext>
         </MapContentContext>
         <footer className="mt-auto text-xs text-muted-foreground">
           <ServerStatus />
         </footer>
       </aside>
-      <main className="min-h-0">
+      <main className="relative min-h-0">
         <MapView {...innhold} />
+        {/* Til høyre for zoomknappene. Bare innholdet tar imot musa. */}
+        <div
+          ref={setSøkeplass}
+          className="pointer-events-none absolute top-2 bottom-20 left-12 flex w-80 flex-col items-stretch *:pointer-events-auto"
+        />
       </main>
       <aside
         ref={setHøyre}

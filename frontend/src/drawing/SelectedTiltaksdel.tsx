@@ -52,6 +52,11 @@ export function SelectedTiltaksdel(props: Props) {
       <p className="text-muted-foreground">
         {tiltakstyper[tiltaksdel.tiltakstype]} · {geometrinavn[tiltaksdel.geometri.type]}
       </p>
+      {tiltaksdel.utenforEiendommene && (
+        <p className="text-destructive">
+          Hele eller deler av tiltaksdelen ligger utenfor prosjektets eiendommer. Matrikkelgrensene kan være upresise.
+        </p>
+      )}
       <div className="flex flex-wrap gap-2">
         {valg.map((v) => (
           <Button

@@ -2,9 +2,11 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import type { Prosjekt } from '@/prosjekter/api'
-import { fjernEiendom, leggTilEiendom, matrikkeltekst, type LagretEiendom } from './api'
+import { oppdaterEtterEiendom } from '@/prosjekter/refresh'
+import { fjernEiendom, leggTilEiendom, matrikkeltekst, type LagretEiendom, type NyEiendom } from './api'
 import { EiendomPanel } from './EiendomPanel'
 import { eiendomsvalg } from './queries'
+import { SuggestionList } from './SuggestionList'
 
 const ingen: never[] = []
 
@@ -13,11 +15,12 @@ export function ProsjektEiendommer({ prosjekt }: { prosjekt: Prosjekt }) {
   const klient = useQueryClient()
   const eiendommer = useQuery(eiendomsvalg(prosjekt.id))
 
-  const oppdater = () =>
-    Promise.all([
-      klient.invalidateQueries({ queryKey: eiendomsvalg(prosjekt.id).queryKey }),
-      klient.invalidateQueries({ queryKey: ['prosjekter'] }),
-    ])
+  const oppdater = () => oppdaterEtterEiendom(klient, prosjekt.id)
+  const leggTil = async (ny: NyEiendom) => {
+    const lagret = await leggTilEiendom(prosjekt.id, ny)
+    await oppdater()
+    return lagret
+  }
 
   return (
     <EiendomPanel
@@ -26,11 +29,7 @@ export function ProsjektEiendommer({ prosjekt }: { prosjekt: Prosjekt }) {
       listefeil={eiendommer.isError}
       kommunenummer={prosjekt.kommunenummer}
       kommunenavn={prosjekt.kommunenavn}
-      leggTil={async (ny) => {
-        const lagret = await leggTilEiendom(prosjekt.id, ny)
-        await oppdater()
-        return lagret
-      }}
+      leggTil={leggTil}
       infohandling={(eiendom, lukk) => (
         <RemoveEiendom
           key={eiendom.id}
@@ -40,6 +39,15 @@ export function ProsjektEiendommer({ prosjekt }: { prosjekt: Prosjekt }) {
             lukk()
             await oppdater()
           }}
+        />
+      )}
+      forslagsliste={(kart) => (
+        <SuggestionList
+          prosjektId={prosjekt.id}
+          eiendommer={eiendommer.data ?? ingen}
+          kommunenummer={prosjekt.kommunenummer}
+          leggTil={leggTil}
+          kart={kart}
         />
       )}
     />

@@ -24,14 +24,15 @@ import { formaterKoordinat } from './coordinate'
 import { startMåling } from './measureSetup'
 
 // minResolution: små eiendommer skal vises med litt omgivelser
+// Ekstra plass til venstre, så søkeboksen ikke dekker det som vises
 const vis = (kart: Map, område: number[]) =>
-  kart.getView().fit(område, { padding: [60, 60, 60, 60], minResolution: 0.33, duration: 400 })
+  kart.getView().fit(område, { padding: [60, 60, 60, 400], minResolution: 0.33, duration: 400 })
 
 export function MapView(innhold: MapContent) {
   const { lagrede, forhåndsvisning, utsnitt, startutsnitt, fremhevet, boks, onKlikk, onHover } = innhold
   const { redigering, onRedigert, onFerdig, onAngre, onGjørOm, senterPå } = innhold
   const { tiltaksdeler, valgtTiltaksdel, verktøy, kartmelding, onVerktøy, onPåbegynt, onTegnet, onVelgTiltaksdel } = innhold
-  const { måling, onMål } = innhold
+  const { måling, onMål, fremhevedeTeiger } = innhold
   const [målt, setMålt] = useState<Geometri | null>(null)
   const [lag] = useState(() => ({
     lagrede: lagTeiglag('lagrede'),
@@ -113,8 +114,8 @@ export function MapView(innhold: MapContent) {
   useEffect(() => {
     const kilde = lag.fremhevet.getSource()!
     kilde.clear()
-    kilde.addFeatures(teigFeatures(lagrede.find((e) => e.id === fremhevet)?.teiger ?? []))
-  }, [lag, lagrede, fremhevet])
+    kilde.addFeatures(teigFeatures(lagrede.find((e) => e.id === fremhevet)?.teiger ?? fremhevedeTeiger))
+  }, [lag, lagrede, fremhevet, fremhevedeTeiger])
 
   useEffect(() => {
     const kilde = lag.tiltaksdeler.getSource()!
@@ -216,7 +217,7 @@ export function MapView(innhold: MapContent) {
         onPointerLeave={() => setPeker(null)}
       />
       {!velgbart && (
-        <p className="pointer-events-none absolute top-2 left-1/2 -translate-x-1/2 rounded-md border bg-background/90 px-2 py-1 text-xs">
+        <p className="pointer-events-none absolute bottom-11 left-1/2 -translate-x-1/2 rounded-md border bg-background/90 px-2 py-1 text-xs">
           Zoom inn for å velge eiendom, tegne og redigere
         </p>
       )}

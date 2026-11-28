@@ -1,10 +1,13 @@
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { Fragment, useCallback, useMemo, useState, type ReactNode } from 'react'
+import { useCallback, useContext, useMemo, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
+import { ChevronDown } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { forklaring } from '@/lib/request'
-import { useMapContent } from '@/map/mapContent'
+import { MapSearchContext, useMapContent } from '@/map/mapContent'
+import { AddError } from './AddError'
 import {
+  bareMatrikkel,
   hentPunkt,
   matrikkeltekst,
   sammeEiendom,
@@ -18,6 +21,7 @@ import { EiendomPopup } from './EiendomPopup'
 import { EiendomSearch } from './EiendomSearch'
 import { OppslagStatus } from './OppslagStatus'
 import { useOppslag } from './queries'
+import { useSuggestionMap, type ForslagIKartet } from './useSuggestionMap'
 
 /** En eiendom som er lagt til i prosjektet. */
 export type TillagtEiendom = Eiendom & { id: string; hentet?: string }
@@ -30,11 +34,13 @@ type Props = {
   kommunenummer: string | null
   kommunenavn: string | null
   leggTil: (ny: NyEiendom) => Promise<{ teiger: Teig[] }>
-  /** Vises under informasjonen om en valgt eiendom i listen */
+  /** Vises under informasjonen om en åpen eiendom i listen */
   infohandling?: (eiendom: TillagtEiendom, lukk: () => void) => ReactNode
+  /** Vises nederst: forslagene, som deler kartet og valget med panelet */
+  forslagsliste?: (kart: ForslagIKartet) => ReactNode
 }
 
-type Valg = { treff: Matrikkel } | { lagret: string } | null
+type Valg = { treff: Matrikkel } | { forslag: Matrikkel } | { lagret: string } | null
 
 const ingen: never[] = []
 
@@ -47,8 +53,11 @@ export function EiendomPanel({ eiendommer, lastet, listefeil, kommunenummer, kom
   // Nytt nummer gir et tomt søkefelt
   const [søkNummer, setSøkNummer] = useState(0)
   const [boks] = useState(() => document.createElement('div'))
+  const søkeplass = useContext(MapSearchContext)
 
-  const treff = valg && 'treff' in valg ? valg.treff : null
+  const valgtForslag = valg && 'forslag' in valg ? valg.forslag : null
+  // Et søketreff eller et forslag: begge slås opp, vises og zoomes til
+  const treff = valg && 'treff' in valg ? valg.treff : valgtForslag
   const oppslag = useOppslag(treff)
   const funnet = treff ? oppslag.data : undefined
   const valgtLagret = valg && 'lagret' in valg ? eiendommer.find((e) => e.id === valg.lagret) : undefined
@@ -74,8 +83,8 @@ export function EiendomPanel({ eiendommer, lastet, listefeil, kommunenummer, kom
     },
   })
 
-  function leggTilFra(kilde: NyEiendom['kilde'], { kommunenummer, gnr, bnr, festenr }: Matrikkel) {
-    tillegg.mutate({ kommunenummer, gnr, bnr, festenr, kilde })
+  function leggTilFra(kilde: NyEiendom['kilde'], eiendom: Matrikkel) {
+    tillegg.mutate({ ...bareMatrikkel(eiendom), kilde })
   }
 
   // Rydder bort en gammel feil. Et pågående tillegg nullstilles ikke.
@@ -90,7 +99,18 @@ export function EiendomPanel({ eiendommer, lastet, listefeil, kommunenummer, kom
     setValg(nytt)
   }
 
-  // Zoomer til et søketreff når teigene er hentet. Ny liste, så det skjer også når samme treff velges igjen.
+  // Et valgt forslag som forsvinner fra listen, skal ikke bli stående i kartet
+  const glemForslag = useCallback((forslag: Matrikkel) => {
+    setValg((nå) => (nå && 'forslag' in nå && sammeEiendom(nå.forslag, forslag) ? null : nå))
+  }, [])
+  const forslagskart = useSuggestionMap({
+    valgt: valgtForslag,
+    oppslag,
+    velg: (forslag) => velg({ forslag }),
+    glem: glemForslag,
+  })
+
+  // Zoomer til et søketreff eller forslag når teigene er hentet. Ny liste, så det skjer også når samme treff velges igjen.
   const [zoometTil, setZoometTil] = useState<Valg>(null)
   if (funnet && zoometTil !== valg) {
     setZoometTil(valg)
@@ -111,15 +131,25 @@ export function EiendomPanel({ eiendommer, lastet, listefeil, kommunenummer, kom
     [glemFeil, setValg, setPunkt],
   )
   const iBoksen = useMemo(() => (punkt ? { posisjon: punkt, element: boks } : null), [punkt, boks])
+  const { fremhevedeTeiger } = forslagskart
   useMapContent(
     useMemo(
-      () => ({ lagrede, forhåndsvisning, utsnitt, fremhevet, boks: iBoksen, onKlikk, onHover: setFremhevet }),
-      [lagrede, forhåndsvisning, utsnitt, fremhevet, iBoksen, onKlikk],
+      () => ({
+        lagrede,
+        forhåndsvisning,
+        utsnitt,
+        fremhevet,
+        fremhevedeTeiger,
+        boks: iBoksen,
+        onKlikk,
+        onHover: setFremhevet,
+      }),
+      [lagrede, forhåndsvisning, utsnitt, fremhevet, fremhevedeTeiger, iBoksen, onKlikk],
     ),
   )
 
   const liste = (
-    <section key="liste" className="flex flex-col gap-2 text-sm">
+    <section className="flex flex-col gap-2 text-sm">
       <h2 className="text-base font-semibold">Eiendommer</h2>
       {listefeil && (
         <p role="alert" className="text-destructive">
@@ -128,38 +158,46 @@ export function EiendomPanel({ eiendommer, lastet, listefeil, kommunenummer, kom
       )}
       {lastet && eiendommer.length === 0 && <p className="text-muted-foreground">Ingen eiendommer ennå.</p>}
       <ul aria-label="Eiendommer i prosjektet" className="flex flex-col gap-1">
-        {eiendommer.map((e) => (
-          <li
-            key={e.id}
-            data-fremhevet={e.id === fremhevet}
-            className="flex items-center gap-2 rounded-md border bg-background data-[fremhevet=true]:border-primary data-[fremhevet=true]:bg-muted"
-            onPointerEnter={() => setFremhevet(e.id)}
-            onPointerLeave={() => setFremhevet(null)}
-          >
-            <button
-              type="button"
-              aria-pressed={e.id === valgtLagret?.id}
-              className="flex-1 cursor-pointer rounded-md px-2 py-1 text-left hover:bg-muted aria-pressed:bg-muted"
-              onClick={() => {
-                velg({ lagret: e.id })
-                setUtsnitt([...e.teiger])
-              }}
+        {eiendommer.map((e) => {
+          const åpen = e.id === valgtLagret?.id
+          return (
+            <li
+              key={e.id}
+              data-fremhevet={e.id === fremhevet}
+              className="rounded-md border bg-background data-[fremhevet=true]:border-primary data-[fremhevet=true]:bg-muted"
+              onPointerEnter={() => setFremhevet(e.id)}
+              onPointerLeave={() => setFremhevet(null)}
             >
-              {matrikkeltekst(e)}
-              <span className="block text-xs text-muted-foreground">{e.adresser[0] ?? 'Ingen adresse'}</span>
-            </button>
-          </li>
-        ))}
+              <button
+                type="button"
+                aria-expanded={åpen}
+                className="flex w-full cursor-pointer items-center gap-2 rounded-md px-2 py-1 text-left hover:bg-muted"
+                onClick={() => {
+                  if (åpen) return velg(null)
+                  velg({ lagret: e.id })
+                  setUtsnitt([...e.teiger])
+                }}
+              >
+                <span className="flex-1">
+                  {matrikkeltekst(e)}
+                  <span className="block text-xs text-muted-foreground">{e.adresser[0] ?? 'Ingen adresse'}</span>
+                </span>
+                <ChevronDown aria-hidden className={`size-4 shrink-0 ${åpen ? 'rotate-180' : ''}`} />
+              </button>
+              {åpen && (
+                <EiendomInfo innfelt eiendom={e} kommunenavn={kommunenavn} hentet={e.hentet}>
+                  {handlinger.infohandling?.(e, () => setValg(null))}
+                </EiendomInfo>
+              )}
+            </li>
+          )
+        })}
       </ul>
     </section>
   )
-  const valgtInfo = valgtLagret && (
-    <EiendomInfo key="valgt" eiendom={valgtLagret} kommunenavn={kommunenavn} hentet={valgtLagret.hentet}>
-      {handlinger.infohandling?.(valgtLagret, () => setValg(null))}
-    </EiendomInfo>
-  )
+  // Ligger oppå kartet, så forhåndsvisningen må kunne lukkes
   const søk = (
-    <Fragment key="søk">
+    <div className="flex min-h-0 flex-col gap-2 overflow-y-auto rounded-lg border bg-background p-1 shadow-sm">
       <EiendomSearch
         key={søkNummer}
         kommunenummer={kommunenummer}
@@ -168,13 +206,9 @@ export function EiendomPanel({ eiendommer, lastet, listefeil, kommunenummer, kom
         onVelg={(treff) => velg({ treff })}
         onLeggTil={(treff) => leggTilFra('søk', treff)}
       />
-      {tillegg.isError && (
-        <p role="alert" className="text-sm text-destructive">
-          Eiendommen ble ikke lagt til{forklaring(tillegg.error) && `. ${forklaring(tillegg.error)}`}
-        </p>
-      )}
-      <OppslagStatus henter={oppslag.isFetching} feil={oppslag.error} />
-      {funnet && (
+      {tillegg.isError && <AddError forklaring={forklaring(tillegg.error)} />}
+      {!valgtForslag && <OppslagStatus henter={oppslag.isFetching} feil={oppslag.error} />}
+      {!valgtForslag && funnet && (
         <EiendomInfo eiendom={funnet} kommunenavn={funnet.kommunenavn}>
           {finnes(funnet) ? (
             <p>Ligger i prosjektet</p>
@@ -183,16 +217,19 @@ export function EiendomPanel({ eiendommer, lastet, listefeil, kommunenummer, kom
               Legg til i prosjekt
             </Button>
           )}
+          <Button variant="outline" onClick={() => velg(null)}>
+            Lukk
+          </Button>
         </EiendomInfo>
       )}
-    </Fragment>
+    </div>
   )
-  // Uten eiendommer står søket øverst. Nøklene gjør at søket beholder teksten når det flytter seg.
-  const tom = lastet && eiendommer.length === 0
 
   return (
     <>
-      {tom ? [søk, liste] : [liste, valgtInfo, søk]}
+      {liste}
+      {handlinger.forslagsliste?.(forslagskart.kart)}
+      {søkeplass && createPortal(søk, søkeplass)}
 
       {punkt &&
         createPortal(

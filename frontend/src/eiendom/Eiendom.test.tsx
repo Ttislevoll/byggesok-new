@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, expect, test, vi } from 'vitest'
 import App from '@/App'
@@ -36,10 +36,12 @@ const teig = {
 const eiendom = { ...matrikkel, adresser: ['Kleppevegen 100'], teiger: [teig] }
 const lagret = { ...eiendom, id: 'e1', hentet: '2026-11-27T12:00:00Z' }
 
+const tiltaksdel = { id: 't1', tiltakstype: 'mur', navn: 'Mur 1', geometri: { type: 'punkt', koordinater: [291100, 6704337] } }
+
 /** Simulert backend med ett prosjekt. */
 function vis(
   sti: string,
-  { harEiendom = false, kildenSvikter = false, merknad = null as string | null, utenAdresse = false, iPunktet = [matrikkel], ventPåLagring = null as Promise<void> | null } = {},
+  { harEiendom = false, kildenSvikter = false, merknad = null as string | null, utenAdresse = false, iPunktet = [matrikkel], harTiltaksdel = false, ventPåLagring = null as Promise<void> | null } = {},
 ) {
   const kall: { metode: string; url: string; innhold?: unknown }[] = []
   let eiendommer = harEiendom ? [lagret] : []
@@ -57,7 +59,9 @@ function vis(
     const metode = valg.method ?? 'GET'
     kall.push({ metode, url, innhold: valg.body && JSON.parse(valg.body as string) })
     if (url === '/api/status') return Response.json({ database: true, postgisVersjon: '3.4.2' })
-    if (url.endsWith('/tiltaksdeler')) return Response.json([])
+    // Tiltaksdelen går utenfor teigen, så den merkes når prosjektet har en eiendom
+    if (url.endsWith('/tiltaksdeler'))
+      return Response.json(harTiltaksdel ? [{ ...tiltaksdel, utenforEiendommene: eiendommer.length > 0 }] : [])
     if (url === '/api/kommuner')
       return Response.json([{ kommunenummer: '4627', kommunenavn: 'Askøy', fylkesnavn: 'Vestland' }])
     if (url.startsWith('/api/eiendommer/adresser'))
@@ -145,12 +149,36 @@ test('søker ikke før det er skrevet tre tegn, og viser totalt antall treff', a
   expect(await screen.findByText('Viser 1 av 448 treff. Skriv mer for å avgrense.')).toBeTruthy()
 })
 
+test('teksten «Søk etter eiendom» står inne i søkefeltet, uten egen overskrift', async () => {
+  vis('/prosjekter/1')
+  await screen.findByText('Ingen eiendommer ennå.')
+
+  expect(søkefelt().placeholder).toBe('Søk etter eiendom (adresse, gnr/bnr)')
+  expect(screen.queryByRole('heading', { name: 'Søk etter eiendom' })).toBeNull()
+  expect(screen.queryByText('Adresse eller gnr/bnr')).toBeNull()
+})
+
 test('søket har ett felt, uten kommunevelger og matrikkelfelter', async () => {
   vis('/prosjekter/1')
   await screen.findByText('Ingen eiendommer ennå.')
 
   expect(screen.getByRole('combobox', { name: 'Adresse eller gnr/bnr' })).toBeTruthy()
   for (const navn of ['Kommune', 'Gnr', 'Bnr', 'Festenr']) expect(screen.queryByLabelText(navn)).toBeNull()
+})
+
+test('trefflisten lukkes ved klikk utenfor, og åpnes igjen i søkefeltet', async () => {
+  vis('/prosjekter/1')
+  await screen.findByText('Ingen eiendommer ennå.')
+  søk('Kleppev')
+  fireEvent.pointerDown(await treffet())
+  expect(screen.queryByRole('option')).toBeTruthy()
+
+  fireEvent.pointerDown(screen.getByTestId('kart'))
+  expect(screen.queryByRole('option')).toBeNull()
+  expect(søkefelt().value).toBe('Kleppev')
+
+  fireEvent.click(søkefelt())
+  expect(await treffet()).toBeTruthy()
 })
 
 test('viser merknaden og eiendommer uten adresse i trefflisten', async () => {
@@ -247,12 +275,17 @@ test('et klikk mens et tillegg pågår åpner ikke for et nytt tillegg, og svare
   expect(søkefelt().value).toBe('Kleppev')
 })
 
-test('uten eiendommer står søket før eiendomslisten', async () => {
+test('søket ligger på kartet, og et valgt treff kan lukkes', async () => {
   vis('/prosjekter/1')
   await screen.findByText('Ingen eiendommer ennå.')
+  expect(søkefelt().closest('main')).toBeTruthy()
 
-  const liste = screen.getByRole('list', { name: 'Eiendommer i prosjektet' })
-  expect(søkefelt().compareDocumentPosition(liste) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  await velgAdresse()
+  expect((await info()).closest('main')).toBeTruthy()
+
+  trykk('Lukk')
+  expect(screen.queryByRole('region', { name: 'Eiendomsinfo' })).toBeNull()
+  expect(kart()).toBe('0 lagrede, 0 i forhåndsvisning')
 })
 
 test('hover fremhever begge veier mellom listen og kartet', async () => {
@@ -281,6 +314,20 @@ test('sier hvorfor eiendommen ikke ble lagt til', async () => {
   )
 })
 
+test('en eiendom i listen åpnes og lukkes som et trekkspill', async () => {
+  vis('/prosjekter/1', { harEiendom: true })
+  const rad = await screen.findByRole('button', { name: /^4627-8\/900/ })
+  expect(rad.getAttribute('aria-expanded')).toBe('false')
+
+  fireEvent.click(rad)
+  expect(rad.getAttribute('aria-expanded')).toBe('true')
+  expect(rad.closest('li')!.contains(await info())).toBe(true)
+
+  fireEvent.click(rad)
+  expect(rad.getAttribute('aria-expanded')).toBe('false')
+  expect(screen.queryByRole('region', { name: 'Eiendomsinfo' })).toBeNull()
+})
+
 test('en eiendom fjernes først etter bekreftelse', async () => {
   vis('/prosjekter/1', { harEiendom: true })
   fireEvent.click(await screen.findByRole('button', { name: /^4627-8\/900/ }))
@@ -300,4 +347,19 @@ test('kortet viser kommune og adresse', async () => {
 
   expect(await screen.findByText('Kleppevegen 100')).toBeTruthy()
   expect(screen.getByText('Askøy')).toBeTruthy()
+})
+
+test('merket «Utenfor eiendommene» oppdateres når eiendommene endres', async () => {
+  vis('/prosjekter/1', { harTiltaksdel: true })
+  await screen.findByRole('button', { name: /^Mur 1/ })
+  expect(screen.queryByText('Utenfor eiendommene')).toBeNull()
+
+  await velgAdresse()
+  trykk('Legg til i prosjekt')
+  expect(await screen.findByText('Utenfor eiendommene')).toBeTruthy()
+
+  fireEvent.click(await screen.findByRole('button', { name: /^4627-8\/900/ }))
+  trykk('Fjern fra prosjektet')
+  trykk('Ja, fjern')
+  await waitFor(() => expect(screen.queryByText('Utenfor eiendommene')).toBeNull())
 })

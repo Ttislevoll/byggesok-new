@@ -1,0 +1,386 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<wfs:FeatureCollection xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.opengis.net/wfs/2.0 http://schemas.opengis.net/wfs/2.0/wfs.xsd http://www.opengis.net/gml/3.2 http://schemas.opengis.net/gml/3.2.1/gml.xsd http://skjema.geonorge.no/SOSI/produktspesifikasjon/Matrikkelen-Eiendomskart-Teig/20211101 https://wfs.geonorge.no/skwms1/wfs.matrikkelen-eiendomskart-teig?SERVICE=WFS&amp;VERSION=2.0.0&amp;REQUEST=DescribeFeatureType&amp;OUTPUTFORMAT=text%2Fxml%3B+subtype%3Dgml%2F3.2.1&amp;TYPENAME=app:Teig&amp;NAMESPACES=xmlns(app,http%3A%2F%2Fskjema.geonorge.no%2FSOSI%2Fproduktspesifikasjon%2FMatrikkelen-Eiendomskart-Teig%2F20211101)" xmlns:wfs="http://www.opengis.net/wfs/2.0" timeStamp="2026-11-28T08:02:05Z" xmlns:gml="http://www.opengis.net/gml/3.2" numberMatched="unknown" numberReturned="0">
+  <!--NOTE: numberReturned attribute should be 'unknown' as well, but this would not validate against the current version of the WFS 2.0 schema (change upcoming). See change request (CR 144): https://portal.opengeospatial.org/files?artifact_id=43925.-->
+  <wfs:member>
+    <app:Teig xmlns:app="http://skjema.geonorge.no/SOSI/produktspesifikasjon/Matrikkelen-Eiendomskart-Teig/20211101" gml:id="teig.24128813">
+      <app:identTeig>
+        <app:IdentTeig>
+          <app:teigId>24128813</app:teigId>
+          <app:navnerom>https://data.geonorge.no/sosi/matrikkel/eiendomskart_teig</app:navnerom>
+          <app:versjonId>14</app:versjonId>
+        </app:IdentTeig>
+      </app:identTeig>
+      <app:oppdateringsdato>2022-08-09T11:19:22.995</app:oppdateringsdato>
+      <app:representasjonspunkt>
+        <!--Inlined geometry 'teig.24128813_APP_REPRESENTASJONSPUNKT'-->
+        <gml:Point gml:id="teig.24128813_APP_REPRESENTASJONSPUNKT" srsName="urn:ogc:def:crs:EPSG::25832">
+          <gml:pos>290985.500 6704270.500</gml:pos>
+        </gml:Point>
+      </app:representasjonspunkt>
+      <app:område>
+        <!--Inlined geometry 'teig.24128813_APP_OMRÅDE'-->
+        <gml:Polygon gml:id="teig.24128813_APP_OMRÅDE" srsName="urn:ogc:def:crs:EPSG::25832">
+          <gml:exterior>
+            <gml:LinearRing>
+              <gml:posList>290991.778 6704202.616 290984.814 6704205.661 290964.390 6704214.810 290959.480 6704217.640 290950.210 6704222.350 290948.460 6704223.200 290947.040 6704241.070 290947.980 6704245.650 290955.460 6704269.460 290974.700 6704305.850 290980.560 6704311.740 290996.480 6704351.990 291027.850 6704342.950 291028.460 6704342.760 291031.910 6704341.670 291036.090 6704340.360 291050.080 6704315.780 291049.290 6704314.620 291039.740 6704300.430 291042.980 6704262.060 291049.890 6704229.260 291045.650 6704204.400 291038.220 6704176.260 291035.870 6704157.930 291033.470 6704161.270 291029.890 6704166.170 291033.580 6704170.620 291030.239 6704184.595 291042.410 6704229.870 291038.800 6704253.860 291036.610 6704259.280 291023.520 6704291.600 291020.547 6704287.657 291017.010 6704284.210 291015.090 6704282.720 291012.340 6704280.950 290993.280 6704269.810 290990.473 6704267.927 290988.134 6704265.397 290986.711 6704262.972 290985.699 6704260.814 290984.697 6704257.138 290984.634 6704253.715 290985.150 6704244.640 290986.144 6704225.900 290988.390 6704224.520 290989.717 6704224.151 290991.310 6704224.060 290999.790 6704224.540 291000.240 6704216.550 290994.227 6704216.213 290994.670 6704208.750 290991.778 6704202.616</gml:posList>
+            </gml:LinearRing>
+          </gml:exterior>
+          <gml:interior>
+            <gml:LinearRing>
+              <gml:posList>290972.830 6704293.310 290976.480 6704300.780 290978.460 6704304.760 290988.630 6704327.240 290994.100 6704324.760 290996.010 6704329.000 291003.730 6704325.750 291003.926 6704326.054 291004.173 6704326.318 291004.463 6704326.533 291004.788 6704326.692 291005.136 6704326.790 291005.496 6704326.824 291005.856 6704326.793 291006.204 6704326.697 291006.530 6704326.540 291007.578 6704325.886 291008.584 6704325.168 291009.544 6704324.389 291010.454 6704323.553 291011.310 6704322.662 291012.110 6704321.720 291012.850 6704320.730 291013.527 6704319.697 291014.139 6704318.623 291014.684 6704317.514 291015.159 6704316.373 291015.563 6704315.206 291015.895 6704314.015 291016.151 6704312.806 291016.333 6704311.584 291016.439 6704310.353 291016.469 6704309.117 291016.422 6704307.883 291016.299 6704306.653 291016.101 6704305.433 291015.827 6704304.228 291015.480 6704303.042 291015.060 6704301.880 291014.584 6704300.732 291014.037 6704299.616 291013.422 6704298.536 291012.741 6704297.496 291011.997 6704296.501 291011.192 6704295.554 291010.331 6704294.658 291009.415 6704293.818 291008.449 6704293.036 291007.436 6704292.316 291006.380 6704291.660 290987.090 6704280.380 290985.400 6704279.249 290983.740 6704278.075 290982.110 6704276.860 290968.280 6704284.630 290972.830 6704293.310</gml:posList>
+            </gml:LinearRing>
+          </gml:interior>
+        </gml:Polygon>
+      </app:område>
+      <app:kommunenummer>4627</app:kommunenummer>
+      <app:kommunenavn>ASKØY</app:kommunenavn>
+      <app:matrikkelenhet>
+        <app:Matrikkelenhet>
+          <app:kommunenummer>4627</app:kommunenummer>
+          <app:gardsnummer>8</app:gardsnummer>
+          <app:bruksnummer>6</app:bruksnummer>
+          <app:bruksnavn> </app:bruksnavn>
+          <app:matrikkelenhetstype>Grunneiendom</app:matrikkelenhetstype>
+          <app:punktfeste>false</app:punktfeste>
+          <app:avklartEiere>false</app:avklartEiere>
+          <app:avklartAndeler>false</app:avklartAndeler>
+          <app:harAvtaleGrensePunktfeste>false</app:harAvtaleGrensePunktfeste>
+          <app:harAvtaleStedbundenRettighet>false</app:harAvtaleStedbundenRettighet>
+          <app:harGrunnforurensing>true</app:harGrunnforurensing>
+          <app:harKulturminne>false</app:harKulturminne>
+          <app:harRegistrertGrunnerverv>false</app:harRegistrertGrunnerverv>
+          <app:harRegistrertJordskifteKrevd>false</app:harRegistrertJordskifteKrevd>
+          <app:matrikkelenhetId>23489500</app:matrikkelenhetId>
+          <app:uuidMatrikkelenhet>451a2bcd-79a5-518a-a88e-b7508d3b5a55</app:uuidMatrikkelenhet>
+        </app:Matrikkelenhet>
+      </app:matrikkelenhet>
+      <app:matrikkelnummerTekst>8/6</app:matrikkelnummerTekst>
+      <app:teigMedFlereMatrikkelenheter>false</app:teigMedFlereMatrikkelenheter>
+      <app:tvist>false</app:tvist>
+      <app:uregistrertJordsameie>false</app:uregistrertJordsameie>
+      <app:avklartEiere>false</app:avklartEiere>
+      <app:teigareal>
+        <app:Areal>
+          <app:lagretBeregnetAreal>6300.9</app:lagretBeregnetAreal>
+        </app:Areal>
+      </app:teigareal>
+      <app:noyaktighetsklasseTeig>Gult</app:noyaktighetsklasseTeig>
+      <app:uuidTeig>5bd8970f-575e-5f5a-96ab-83a4eb1766f0</app:uuidTeig>
+    </app:Teig>
+  </wfs:member>
+  <wfs:member>
+    <app:Teig xmlns:app="http://skjema.geonorge.no/SOSI/produktspesifikasjon/Matrikkelen-Eiendomskart-Teig/20211101" gml:id="teig.24166553">
+      <app:identTeig>
+        <app:IdentTeig>
+          <app:teigId>24166553</app:teigId>
+          <app:navnerom>https://data.geonorge.no/sosi/matrikkel/eiendomskart_teig</app:navnerom>
+          <app:versjonId>3</app:versjonId>
+        </app:IdentTeig>
+      </app:identTeig>
+      <app:datafangstdato>2006-07-25T22:00:00</app:datafangstdato>
+      <app:oppdateringsdato>2020-06-16T01:48:47.114</app:oppdateringsdato>
+      <app:representasjonspunkt>
+        <!--Inlined geometry 'teig.24166553_APP_REPRESENTASJONSPUNKT'-->
+        <gml:Point gml:id="teig.24166553_APP_REPRESENTASJONSPUNKT" srsName="urn:ogc:def:crs:EPSG::25832">
+          <gml:pos>291052.610 6704320.180</gml:pos>
+        </gml:Point>
+      </app:representasjonspunkt>
+      <app:område>
+        <!--Inlined geometry 'teig.24166553_APP_OMRÅDE'-->
+        <gml:Polygon gml:id="teig.24166553_APP_OMRÅDE" srsName="urn:ogc:def:crs:EPSG::25832">
+          <gml:exterior>
+            <gml:LinearRing>
+              <gml:posList>291036.090 6704340.360 291031.910 6704341.670 291050.930 6704351.340 291056.780 6704340.020 291061.800 6704330.270 291067.290 6704319.660 291056.770 6704313.020 291053.010 6704310.640 291052.530 6704311.500 291050.080 6704315.780 291036.090 6704340.360</gml:posList>
+            </gml:LinearRing>
+          </gml:exterior>
+        </gml:Polygon>
+      </app:område>
+      <app:kommunenummer>4627</app:kommunenummer>
+      <app:kommunenavn>ASKØY</app:kommunenavn>
+      <app:matrikkelenhet>
+        <app:Matrikkelenhet>
+          <app:kommunenummer>4627</app:kommunenummer>
+          <app:gardsnummer>8</app:gardsnummer>
+          <app:bruksnummer>901</app:bruksnummer>
+          <app:bruksnavn> </app:bruksnavn>
+          <app:matrikkelenhetstype>Grunneiendom</app:matrikkelenhetstype>
+          <app:punktfeste>false</app:punktfeste>
+          <app:avklartEiere>false</app:avklartEiere>
+          <app:avklartAndeler>false</app:avklartAndeler>
+          <app:harAvtaleGrensePunktfeste>false</app:harAvtaleGrensePunktfeste>
+          <app:harAvtaleStedbundenRettighet>false</app:harAvtaleStedbundenRettighet>
+          <app:harGrunnforurensing>false</app:harGrunnforurensing>
+          <app:harKulturminne>false</app:harKulturminne>
+          <app:harRegistrertGrunnerverv>false</app:harRegistrertGrunnerverv>
+          <app:harRegistrertJordskifteKrevd>false</app:harRegistrertJordskifteKrevd>
+          <app:matrikkelenhetId>23532457</app:matrikkelenhetId>
+          <app:uuidMatrikkelenhet>f8fd8972-5736-53a5-ad56-b154af4425de</app:uuidMatrikkelenhet>
+        </app:Matrikkelenhet>
+      </app:matrikkelenhet>
+      <app:matrikkelnummerTekst>8/901</app:matrikkelnummerTekst>
+      <app:teigMedFlereMatrikkelenheter>false</app:teigMedFlereMatrikkelenheter>
+      <app:tvist>false</app:tvist>
+      <app:uregistrertJordsameie>false</app:uregistrertJordsameie>
+      <app:avklartEiere>false</app:avklartEiere>
+      <app:teigareal>
+        <app:Areal>
+          <app:lagretBeregnetAreal>646.0</app:lagretBeregnetAreal>
+        </app:Areal>
+      </app:teigareal>
+      <app:noyaktighetsklasseTeig>Gult</app:noyaktighetsklasseTeig>
+      <app:uuidTeig>1014ef4c-aeab-59f4-b656-40d9b8b9c867</app:uuidTeig>
+    </app:Teig>
+  </wfs:member>
+  <wfs:member>
+    <app:Teig xmlns:app="http://skjema.geonorge.no/SOSI/produktspesifikasjon/Matrikkelen-Eiendomskart-Teig/20211101" gml:id="teig.24166389">
+      <app:identTeig>
+        <app:IdentTeig>
+          <app:teigId>24166389</app:teigId>
+          <app:navnerom>https://data.geonorge.no/sosi/matrikkel/eiendomskart_teig</app:navnerom>
+          <app:versjonId>3</app:versjonId>
+        </app:IdentTeig>
+      </app:identTeig>
+      <app:datafangstdato>2006-07-25T22:00:00</app:datafangstdato>
+      <app:oppdateringsdato>2020-06-16T01:48:47.114</app:oppdateringsdato>
+      <app:representasjonspunkt>
+        <!--Inlined geometry 'teig.24166389_APP_REPRESENTASJONSPUNKT'-->
+        <gml:Point gml:id="teig.24166389_APP_REPRESENTASJONSPUNKT" srsName="urn:ogc:def:crs:EPSG::25832">
+          <gml:pos>291078.920 6704356.830</gml:pos>
+        </gml:Point>
+      </app:representasjonspunkt>
+      <app:område>
+        <!--Inlined geometry 'teig.24166389_APP_OMRÅDE'-->
+        <gml:Polygon gml:id="teig.24166389_APP_OMRÅDE" srsName="urn:ogc:def:crs:EPSG::25832">
+          <gml:exterior>
+            <gml:LinearRing>
+              <gml:posList>291056.260 6704357.480 291066.660 6704362.710 291071.900 6704375.260 291082.650 6704375.350 291088.070 6704340.750 291090.370 6704326.020 291087.400 6704327.070 291080.470 6704326.110 291075.240 6704341.220 291077.020 6704342.130 291073.630 6704371.640 291069.010 6704360.550 291058.410 6704355.150 291050.930 6704351.340 291031.910 6704341.670 291028.460 6704342.760 291027.850 6704342.950 291036.880 6704347.570 291056.260 6704357.480</gml:posList>
+            </gml:LinearRing>
+          </gml:exterior>
+        </gml:Polygon>
+      </app:område>
+      <app:kommunenummer>4627</app:kommunenummer>
+      <app:kommunenavn>ASKØY</app:kommunenavn>
+      <app:matrikkelenhet>
+        <app:Matrikkelenhet>
+          <app:kommunenummer>4627</app:kommunenummer>
+          <app:gardsnummer>8</app:gardsnummer>
+          <app:bruksnummer>890</app:bruksnummer>
+          <app:bruksnavn> </app:bruksnavn>
+          <app:matrikkelenhetstype>Grunneiendom</app:matrikkelenhetstype>
+          <app:punktfeste>false</app:punktfeste>
+          <app:avklartEiere>false</app:avklartEiere>
+          <app:avklartAndeler>false</app:avklartAndeler>
+          <app:harAvtaleGrensePunktfeste>false</app:harAvtaleGrensePunktfeste>
+          <app:harAvtaleStedbundenRettighet>false</app:harAvtaleStedbundenRettighet>
+          <app:harGrunnforurensing>false</app:harGrunnforurensing>
+          <app:harKulturminne>false</app:harKulturminne>
+          <app:harRegistrertGrunnerverv>false</app:harRegistrertGrunnerverv>
+          <app:harRegistrertJordskifteKrevd>false</app:harRegistrertJordskifteKrevd>
+          <app:matrikkelenhetId>23532296</app:matrikkelenhetId>
+          <app:uuidMatrikkelenhet>c731eca5-78b3-5a2a-a479-77e9ae0a097a</app:uuidMatrikkelenhet>
+        </app:Matrikkelenhet>
+      </app:matrikkelenhet>
+      <app:matrikkelnummerTekst>8/890</app:matrikkelnummerTekst>
+      <app:teigMedFlereMatrikkelenheter>false</app:teigMedFlereMatrikkelenheter>
+      <app:tvist>false</app:tvist>
+      <app:uregistrertJordsameie>false</app:uregistrertJordsameie>
+      <app:avklartEiere>false</app:avklartEiere>
+      <app:teigareal>
+        <app:Areal>
+          <app:lagretBeregnetAreal>683.1</app:lagretBeregnetAreal>
+        </app:Areal>
+      </app:teigareal>
+      <app:noyaktighetsklasseTeig>Gult</app:noyaktighetsklasseTeig>
+      <app:uuidTeig>99dad0b6-f63f-51e6-89f1-9df69e126c13</app:uuidTeig>
+    </app:Teig>
+  </wfs:member>
+  <wfs:member>
+    <app:Teig xmlns:app="http://skjema.geonorge.no/SOSI/produktspesifikasjon/Matrikkelen-Eiendomskart-Teig/20211101" gml:id="teig.24166543">
+      <app:identTeig>
+        <app:IdentTeig>
+          <app:teigId>24166543</app:teigId>
+          <app:navnerom>https://data.geonorge.no/sosi/matrikkel/eiendomskart_teig</app:navnerom>
+          <app:versjonId>3</app:versjonId>
+        </app:IdentTeig>
+      </app:identTeig>
+      <app:datafangstdato>2006-07-25T22:00:00</app:datafangstdato>
+      <app:oppdateringsdato>2020-06-16T01:48:47.114</app:oppdateringsdato>
+      <app:representasjonspunkt>
+        <!--Inlined geometry 'teig.24166543_APP_REPRESENTASJONSPUNKT'-->
+        <gml:Point gml:id="teig.24166543_APP_REPRESENTASJONSPUNKT" srsName="urn:ogc:def:crs:EPSG::25832">
+          <gml:pos>291066.630 6704327.000</gml:pos>
+        </gml:Point>
+      </app:representasjonspunkt>
+      <app:område>
+        <!--Inlined geometry 'teig.24166543_APP_OMRÅDE'-->
+        <gml:Polygon gml:id="teig.24166543_APP_OMRÅDE" srsName="urn:ogc:def:crs:EPSG::25832">
+          <gml:exterior>
+            <gml:LinearRing>
+              <gml:posList>291074.420 6704324.160 291067.290 6704319.660 291061.800 6704330.270 291056.780 6704340.020 291050.930 6704351.340 291058.410 6704355.150 291063.420 6704345.470 291068.460 6704335.710 291074.420 6704324.160</gml:posList>
+            </gml:LinearRing>
+          </gml:exterior>
+        </gml:Polygon>
+      </app:område>
+      <app:kommunenummer>4627</app:kommunenummer>
+      <app:kommunenavn>ASKØY</app:kommunenavn>
+      <app:matrikkelenhet>
+        <app:Matrikkelenhet>
+          <app:kommunenummer>4627</app:kommunenummer>
+          <app:gardsnummer>8</app:gardsnummer>
+          <app:bruksnummer>900</app:bruksnummer>
+          <app:bruksnavn> </app:bruksnavn>
+          <app:matrikkelenhetstype>Grunneiendom</app:matrikkelenhetstype>
+          <app:punktfeste>false</app:punktfeste>
+          <app:avklartEiere>false</app:avklartEiere>
+          <app:avklartAndeler>false</app:avklartAndeler>
+          <app:harAvtaleGrensePunktfeste>false</app:harAvtaleGrensePunktfeste>
+          <app:harAvtaleStedbundenRettighet>false</app:harAvtaleStedbundenRettighet>
+          <app:harGrunnforurensing>false</app:harGrunnforurensing>
+          <app:harKulturminne>false</app:harKulturminne>
+          <app:harRegistrertGrunnerverv>false</app:harRegistrertGrunnerverv>
+          <app:harRegistrertJordskifteKrevd>false</app:harRegistrertJordskifteKrevd>
+          <app:matrikkelenhetId>23532456</app:matrikkelenhetId>
+          <app:uuidMatrikkelenhet>0ddb9f51-03a5-5e1b-a7bd-d158b4bd0d7d</app:uuidMatrikkelenhet>
+        </app:Matrikkelenhet>
+      </app:matrikkelenhet>
+      <app:matrikkelnummerTekst>8/900</app:matrikkelnummerTekst>
+      <app:teigMedFlereMatrikkelenheter>false</app:teigMedFlereMatrikkelenheter>
+      <app:tvist>false</app:tvist>
+      <app:uregistrertJordsameie>false</app:uregistrertJordsameie>
+      <app:avklartEiere>false</app:avklartEiere>
+      <app:teigareal>
+        <app:Areal>
+          <app:lagretBeregnetAreal>296.4</app:lagretBeregnetAreal>
+        </app:Areal>
+      </app:teigareal>
+      <app:noyaktighetsklasseTeig>Gult</app:noyaktighetsklasseTeig>
+      <app:uuidTeig>d74388d2-9ffd-5915-b5e4-82054ced4153</app:uuidTeig>
+    </app:Teig>
+  </wfs:member>
+  <wfs:member>
+    <app:Teig xmlns:app="http://skjema.geonorge.no/SOSI/produktspesifikasjon/Matrikkelen-Eiendomskart-Teig/20211101" gml:id="teig.24166523">
+      <app:identTeig>
+        <app:IdentTeig>
+          <app:teigId>24166523</app:teigId>
+          <app:navnerom>https://data.geonorge.no/sosi/matrikkel/eiendomskart_teig</app:navnerom>
+          <app:versjonId>3</app:versjonId>
+        </app:IdentTeig>
+      </app:identTeig>
+      <app:datafangstdato>2006-07-25T22:00:00</app:datafangstdato>
+      <app:oppdateringsdato>2020-06-16T01:48:47.114</app:oppdateringsdato>
+      <app:representasjonspunkt>
+        <!--Inlined geometry 'teig.24166523_APP_REPRESENTASJONSPUNKT'-->
+        <gml:Point gml:id="teig.24166523_APP_REPRESENTASJONSPUNKT" srsName="urn:ogc:def:crs:EPSG::25832">
+          <gml:pos>291073.360 6704332.330</gml:pos>
+        </gml:Point>
+      </app:representasjonspunkt>
+      <app:område>
+        <!--Inlined geometry 'teig.24166523_APP_OMRÅDE'-->
+        <gml:Polygon gml:id="teig.24166523_APP_OMRÅDE" srsName="urn:ogc:def:crs:EPSG::25832">
+          <gml:exterior>
+            <gml:LinearRing>
+              <gml:posList>291075.240 6704341.220 291080.470 6704326.110 291076.700 6704325.600 291074.420 6704324.160 291068.460 6704335.710 291063.420 6704345.470 291058.410 6704355.150 291069.010 6704360.550 291073.630 6704371.640 291077.020 6704342.130 291075.240 6704341.220</gml:posList>
+            </gml:LinearRing>
+          </gml:exterior>
+        </gml:Polygon>
+      </app:område>
+      <app:kommunenummer>4627</app:kommunenummer>
+      <app:kommunenavn>ASKØY</app:kommunenavn>
+      <app:matrikkelenhet>
+        <app:Matrikkelenhet>
+          <app:kommunenummer>4627</app:kommunenummer>
+          <app:gardsnummer>8</app:gardsnummer>
+          <app:bruksnummer>899</app:bruksnummer>
+          <app:bruksnavn> </app:bruksnavn>
+          <app:matrikkelenhetstype>Grunneiendom</app:matrikkelenhetstype>
+          <app:punktfeste>false</app:punktfeste>
+          <app:avklartEiere>false</app:avklartEiere>
+          <app:avklartAndeler>false</app:avklartAndeler>
+          <app:harAvtaleGrensePunktfeste>false</app:harAvtaleGrensePunktfeste>
+          <app:harAvtaleStedbundenRettighet>false</app:harAvtaleStedbundenRettighet>
+          <app:harGrunnforurensing>false</app:harGrunnforurensing>
+          <app:harKulturminne>false</app:harKulturminne>
+          <app:harRegistrertGrunnerverv>false</app:harRegistrertGrunnerverv>
+          <app:harRegistrertJordskifteKrevd>false</app:harRegistrertJordskifteKrevd>
+          <app:matrikkelenhetId>23532455</app:matrikkelenhetId>
+          <app:uuidMatrikkelenhet>30ec997f-a050-58a3-a382-20bd127e610f</app:uuidMatrikkelenhet>
+        </app:Matrikkelenhet>
+      </app:matrikkelenhet>
+      <app:matrikkelnummerTekst>8/899</app:matrikkelnummerTekst>
+      <app:teigMedFlereMatrikkelenheter>false</app:teigMedFlereMatrikkelenheter>
+      <app:tvist>false</app:tvist>
+      <app:uregistrertJordsameie>false</app:uregistrertJordsameie>
+      <app:avklartEiere>false</app:avklartEiere>
+      <app:teigareal>
+        <app:Areal>
+          <app:lagretBeregnetAreal>424.1</app:lagretBeregnetAreal>
+        </app:Areal>
+      </app:teigareal>
+      <app:noyaktighetsklasseTeig>Gult</app:noyaktighetsklasseTeig>
+      <app:uuidTeig>536d3f4e-26d9-5282-95e6-679cc60a5585</app:uuidTeig>
+    </app:Teig>
+  </wfs:member>
+  <wfs:member>
+    <app:Teig xmlns:app="http://skjema.geonorge.no/SOSI/produktspesifikasjon/Matrikkelen-Eiendomskart-Teig/20211101" gml:id="teig.24166919">
+      <app:identTeig>
+        <app:IdentTeig>
+          <app:teigId>24166919</app:teigId>
+          <app:navnerom>https://data.geonorge.no/sosi/matrikkel/eiendomskart_teig</app:navnerom>
+          <app:versjonId>3</app:versjonId>
+        </app:IdentTeig>
+      </app:identTeig>
+      <app:datafangstdato>2006-07-25T22:00:00</app:datafangstdato>
+      <app:oppdateringsdato>2020-06-16T01:48:47.114</app:oppdateringsdato>
+      <app:representasjonspunkt>
+        <!--Inlined geometry 'teig.24166919_APP_REPRESENTASJONSPUNKT'-->
+        <gml:Point gml:id="teig.24166919_APP_REPRESENTASJONSPUNKT" srsName="urn:ogc:def:crs:EPSG::25832">
+          <gml:pos>291098.750 6704369.950</gml:pos>
+        </gml:Point>
+      </app:representasjonspunkt>
+      <app:område>
+        <!--Inlined geometry 'teig.24166919_APP_OMRÅDE'-->
+        <gml:Polygon gml:id="teig.24166919_APP_OMRÅDE" srsName="urn:ogc:def:crs:EPSG::25832">
+          <gml:exterior>
+            <gml:LinearRing>
+              <gml:posList>291113.280 6704339.400 291088.070 6704340.750 291082.650 6704375.350 291071.900 6704375.260 291083.560 6704381.650 291096.280 6704403.810 291108.790 6704403.470 291107.570 6704395.190 291107.770 6704385.860 291110.310 6704378.990 291114.200 6704373.090 291121.150 6704368.090 291121.170 6704367.090 291121.650 6704338.790 291113.280 6704339.400</gml:posList>
+            </gml:LinearRing>
+          </gml:exterior>
+        </gml:Polygon>
+      </app:område>
+      <app:kommunenummer>4627</app:kommunenummer>
+      <app:kommunenavn>ASKØY</app:kommunenavn>
+      <app:matrikkelenhet>
+        <app:Matrikkelenhet>
+          <app:kommunenummer>4627</app:kommunenummer>
+          <app:gardsnummer>8</app:gardsnummer>
+          <app:bruksnummer>909</app:bruksnummer>
+          <app:bruksnavn> </app:bruksnavn>
+          <app:matrikkelenhetstype>Grunneiendom</app:matrikkelenhetstype>
+          <app:punktfeste>false</app:punktfeste>
+          <app:avklartEiere>false</app:avklartEiere>
+          <app:avklartAndeler>false</app:avklartAndeler>
+          <app:harAvtaleGrensePunktfeste>false</app:harAvtaleGrensePunktfeste>
+          <app:harAvtaleStedbundenRettighet>false</app:harAvtaleStedbundenRettighet>
+          <app:harGrunnforurensing>false</app:harGrunnforurensing>
+          <app:harKulturminne>false</app:harKulturminne>
+          <app:harRegistrertGrunnerverv>false</app:harRegistrertGrunnerverv>
+          <app:harRegistrertJordskifteKrevd>false</app:harRegistrertJordskifteKrevd>
+          <app:matrikkelenhetId>23533928</app:matrikkelenhetId>
+          <app:uuidMatrikkelenhet>0683cd3b-9d48-5287-84d8-06147ecbb1cb</app:uuidMatrikkelenhet>
+        </app:Matrikkelenhet>
+      </app:matrikkelenhet>
+      <app:matrikkelnummerTekst>8/909</app:matrikkelnummerTekst>
+      <app:teigMedFlereMatrikkelenheter>false</app:teigMedFlereMatrikkelenheter>
+      <app:tvist>false</app:tvist>
+      <app:uregistrertJordsameie>false</app:uregistrertJordsameie>
+      <app:avklartEiere>false</app:avklartEiere>
+      <app:teigareal>
+        <app:Areal>
+          <app:lagretBeregnetAreal>1848.6</app:lagretBeregnetAreal>
+        </app:Areal>
+      </app:teigareal>
+      <app:noyaktighetsklasseTeig>Gult</app:noyaktighetsklasseTeig>
+      <app:uuidTeig>1abc7cc8-0aa3-5910-89f2-7e4ffa3db0d7</app:uuidTeig>
+    </app:Teig>
+  </wfs:member>
+</wfs:FeatureCollection>

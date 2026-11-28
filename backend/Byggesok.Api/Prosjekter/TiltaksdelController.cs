@@ -55,11 +55,13 @@ public record TiltaksdelSvar(
     Guid Id, string Tiltakstype, string Navn, string? Beskrivelse,
     decimal? OppgittLengde, decimal? OppgittHøyde, decimal? OppgittGrunnflate,
     string? Materiale, string? Merknad,
-    TiltaksdelGeometry Geometri, DateTimeOffset Opprettet)
+    TiltaksdelGeometry Geometri, DateTimeOffset Opprettet,
+    bool UtenforEiendommene)
 {
-    public static TiltaksdelSvar Fra(Tiltaksdel t) =>
+    public static TiltaksdelSvar Fra(Tiltaksdel t, TeigkopiCoverage dekning) =>
         new(t.Id, t.Tiltakstype, t.Navn, t.Beskrivelse, t.OppgittLengde, t.OppgittHøyde, t.OppgittGrunnflate,
-            t.Materiale, t.Merknad, TiltaksdelGeometry.Fra(t.Geometri), t.Opprettet);
+            t.Materiale, t.Merknad, TiltaksdelGeometry.Fra(t.Geometri), t.Opprettet,
+            dekning.Utenfor(t.Geometri));
 }
 
 [ApiController]
@@ -76,7 +78,8 @@ public class TiltaksdelController(ByggesokDbContext db) : ControllerBase
             .Where(t => t.ProsjektId == prosjektId)
             .OrderBy(t => t.Opprettet)
             .ToListAsync(ct);
-        return deler.Select(TiltaksdelSvar.Fra).ToList();
+        var dekning = await TeigkopiCoverage.ForProsjekt(db, prosjektId, ct);
+        return deler.Select(d => TiltaksdelSvar.Fra(d, dekning)).ToList();
     }
 
     [HttpPost]
@@ -105,7 +108,7 @@ public class TiltaksdelController(ByggesokDbContext db) : ControllerBase
         db.Add(del);
         prosjekt.Endret = nå;
         await db.SaveChangesAsync(ct);
-        return StatusCode(StatusCodes.Status201Created, TiltaksdelSvar.Fra(del));
+        return StatusCode(StatusCodes.Status201Created, await Svar(del, ct));
     }
 
     [HttpPut("{id:guid}")]
@@ -127,7 +130,7 @@ public class TiltaksdelController(ByggesokDbContext db) : ControllerBase
         del.Endret = nå;
         prosjekt.Endret = nå;
         await db.SaveChangesAsync(ct);
-        return TiltaksdelSvar.Fra(del);
+        return await Svar(del, ct);
     }
 
     [HttpDelete("{id:guid}")]
@@ -140,6 +143,9 @@ public class TiltaksdelController(ByggesokDbContext db) : ControllerBase
         await db.SaveChangesAsync(ct);
         return NoContent();
     }
+
+    private async Task<TiltaksdelSvar> Svar(Tiltaksdel del, CancellationToken ct) =>
+        TiltaksdelSvar.Fra(del, await TeigkopiCoverage.ForProsjekt(db, del.ProsjektId, ct));
 
     private async Task<(Prosjekt, Tiltaksdel)?> Finn(Guid prosjektId, Guid id, CancellationToken ct)
     {

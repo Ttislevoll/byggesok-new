@@ -1,5 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useRef, useState } from 'react'
+import { iLagringskø, oppdaterEtterTegning } from '@/prosjekter/refresh'
 import {
   endreTiltaksdel,
   opprettTiltaksdel,
@@ -26,13 +27,8 @@ export function useTiltaksdelChanges(prosjektId: string) {
   const gjort = useRef<Steg[]>([])
   const angret = useRef<Steg[]>([])
   const [antall, setAntall] = useState({ gjort: 0, angret: 0 })
-  const kø = useRef<Promise<unknown>>(Promise.resolve())
 
-  const iKø = <T>(jobb: () => Promise<T>) => {
-    const resultat = kø.current.then(jobb)
-    kø.current = resultat.catch(() => {})
-    return resultat
-  }
+  const iKø = <T>(jobb: () => Promise<T>) => iLagringskø(klient, prosjektId, jobb)
   const tell = () => setAntall({ gjort: gjort.current.length, angret: angret.current.length })
   const registrer = (steg: Steg) => {
     gjort.current.push(steg)
@@ -42,12 +38,6 @@ export function useTiltaksdelChanges(prosjektId: string) {
 
   const liste = () => klient.getQueryData(nøkkel) ?? []
   const finn = (id: string) => liste().find((d) => d.id === id)
-  const oppdater = () =>
-    Promise.all([
-      klient.invalidateQueries({ queryKey: nøkkel }),
-      // «Sist endret» på forsiden
-      klient.invalidateQueries({ queryKey: ['prosjekter'] }),
-    ])
 
   /**
    * Gjør tiltaksdelen lik `ønsket` og lagrer. `null` sletter den.
@@ -56,7 +46,10 @@ export function useTiltaksdelChanges(prosjektId: string) {
   async function sett(id: string, ønsket: Tiltaksdel | null, visStraks = false) {
     await klient.cancelQueries({ queryKey: nøkkel })
     const forrige = liste()
-    const finnes = forrige.some((d) => d.id === id)
+    const fra = forrige.find((d) => d.id === id)
+    const finnes = fra !== undefined
+    // Navn og felter endrer ikke hvilke eiendommer som berøres
+    const geometriEndret = !fra || !ønsket || JSON.stringify(fra.geometri) !== JSON.stringify(ønsket.geometri)
     if (visStraks && ønsket) klient.setQueryData(nøkkel, forrige.map((d) => (d.id === id ? ønsket : d)))
     try {
       if (!ønsket) {
@@ -68,7 +61,7 @@ export function useTiltaksdelChanges(prosjektId: string) {
       klient.setQueryData(nøkkel, forrige)
       throw feil
     } finally {
-      await oppdater()
+      await oppdaterEtterTegning(klient, prosjektId, geometriEndret)
     }
   }
 
@@ -94,7 +87,7 @@ export function useTiltaksdelChanges(prosjektId: string) {
     opprett: (ny: NyTiltaksdel) =>
       iKø(async () => {
         const lagret = await opprettTiltaksdel(prosjektId, ny)
-        await oppdater()
+        await oppdaterEtterTegning(klient, prosjektId, true)
         registrer({ før: null, etter: lagret })
         return lagret
       }),

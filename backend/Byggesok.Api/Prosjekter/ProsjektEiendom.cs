@@ -23,4 +23,6 @@ public class ProsjektEiendom
 
     public DateTimeOffset LagtTil { get; set; }
     public List<Teigkopi> Teiger { get; set; } = [];
+
+    public Matrikkel Matrikkel() => new(Kommunenummer, Gnr, Bnr, Festenr);
 }

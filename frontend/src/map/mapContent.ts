@@ -17,6 +17,8 @@ export type MapContent = {
   startutsnitt: number[][] | null
   /** Id til eiendommen som fremheves */
   fremhevet: string | null
+  /** Teiger som fremheves uten å være lagt til */
+  fremhevedeTeiger: Teig[]
   /** Boksen ved et klikk. Siden fyller elementet, kartet plasserer det. */
   boks: { posisjon: number[]; element: HTMLElement } | null
   /** Klikk når kartet er nært nok til å velge eiendom */
@@ -52,6 +54,7 @@ export const ingenting: MapContent = {
   utsnitt: null,
   startutsnitt: null,
   fremhevet: null,
+  fremhevedeTeiger: [],
   boks: null,
   onKlikk: () => {},
   onHover: () => {},
@@ -77,6 +80,9 @@ export const MapContentContext = createContext<Dispatch<SetStateAction<MapConten
 
 /** Elementet i høyre kolonne, som siden kan fylle */
 export const RightColumnContext = createContext<HTMLElement | null>(null)
+
+/** Elementet øverst til venstre på kartet, der siden kan legge søket */
+export const MapSearchContext = createContext<HTMLElement | null>(null)
 
 /**
  * Siden bestemmer hva kartet viser. Flere kan bidra, med hver sine felter.

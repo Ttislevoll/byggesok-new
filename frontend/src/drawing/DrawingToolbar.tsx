@@ -21,7 +21,7 @@ type Props = {
 /** Verktøylinjen på kartet. */
 export function DrawingToolbar({ verktøy, måling, målt, nærNok, melding, onVelg, onMål, onAngre, onGjørOm }: Props) {
   return (
-    <div className="absolute top-2 right-2 flex flex-col items-end gap-1">
+    <div className="absolute top-2 right-2 flex max-w-[calc(100%-24rem)] flex-col items-end gap-1">
       <div role="toolbar" aria-label="Tegn, mål og angre" className="flex flex-wrap justify-end gap-1 rounded-lg border bg-background/90 p-1">
         {(Object.keys(geometrinavn) as Geometritype[]).map((type) => (
           <Button
