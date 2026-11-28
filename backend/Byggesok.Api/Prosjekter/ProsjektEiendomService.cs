@@ -27,8 +27,7 @@ public class ProsjektEiendomService(EiendomLookup oppslag)
         if (prosjekt.Kommunenummer is not null && prosjekt.Kommunenummer != m.Kommunenummer)
             return (null, new(StatusCodes.Status409Conflict, "Eiendommen ligger i en annen kommune enn prosjektet"));
 
-        if (prosjekt.Eiendommer.Any(e => e.Gnr == m.Gnr && e.Bnr == m.Bnr && e.Festenr == m.Festenr
-                                         && e.Kommunenummer == m.Kommunenummer))
+        if (prosjekt.Eiendommer.Any(e => e.Matrikkel() == m))
             return (null, new(StatusCodes.Status409Conflict, "Eiendommen ligger allerede i prosjektet"));
 
         if (await oppslag.Hent(m, ct) is not { } funnet)

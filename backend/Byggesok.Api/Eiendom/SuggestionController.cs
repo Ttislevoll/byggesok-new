@@ -1,9 +1,9 @@
 using Byggesok.Api.Database;
-using Byggesok.Api.Eiendom;
+using Byggesok.Api.Prosjekter;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
-namespace Byggesok.Api.Prosjekter;
+namespace Byggesok.Api.Eiendom;
 
 [ApiController]
 [Route("api/prosjekter/{prosjektId:guid}/forslag")]
@@ -24,7 +24,7 @@ public class SuggestionController(ByggesokDbContext db, SuggestionService tjenes
             .OrderBy(t => t.Opprettet)
             .ToListAsync(ct);
         var iProsjektet = prosjekt.Eiendommer
-            .Select(e => new Matrikkel(e.Kommunenummer, e.Gnr, e.Bnr, e.Festenr))
+            .Select(e => e.Matrikkel())
             .ToHashSet();
         return await tjeneste.Finn(deler, iProsjektet, ct);
     }

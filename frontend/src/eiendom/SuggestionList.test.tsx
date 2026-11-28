@@ -14,6 +14,7 @@ vi.mock('@/map/MapView', () => ({
   MapView: (kart: MapContent) => (
     <>
       <p data-testid="utsnitt">{kart.utsnitt ? 'flyttet' : 'urørt'}</p>
+      <p data-testid="geometri">{JSON.stringify(kart.tiltaksdeler[0]?.geometri)}</p>
       <button onClick={() => kart.onRedigert({ type: 'linje', koordinater: [[0, 0], [20, 0]] })}>dra et punkt</button>
       <button onClick={() => kart.onAngre?.()}>angre i kartet</button>
     </>
@@ -45,10 +46,14 @@ type Valg = {
   leggTilSvikter?: boolean | number[]
   /** Holder igjen svaret på et tillegg */
   leggTilVenter?: Promise<void>
+  /** Holder igjen lagringen av en tiltaksdel */
+  lagringVenter?: Promise<void>
+  /** Holder igjen tiltaksdelene som hentes etter en lagring */
+  delerVenter?: Promise<void>
 }
 
 /** Simulert backend med ett prosjekt og to tiltaksdeler. */
-function vis({ svar = () => liste(), kommunenummer = null, leggTilSvikter = false, leggTilVenter }: Valg = {}) {
+function vis({ svar = () => liste(), kommunenummer = null, leggTilSvikter = false, leggTilVenter, lagringVenter, delerVenter }: Valg = {}) {
   const kall: { metode: string; url: string; innhold?: unknown }[] = []
   let eiendommer: LagretEiendom[] = []
   let deler = [kabel, gjerde]
@@ -78,7 +83,10 @@ function vis({ svar = () => liste(), kommunenummer = null, leggTilSvikter = fals
       return Response.json(ny, { status: 201 })
     }
     if (url.includes('/tiltaksdeler')) {
-      if (metode === 'PUT') deler = deler.map((d) => (url.endsWith(d.id) ? { ...d, ...innhold } : d))
+      if (metode === 'PUT') {
+        await lagringVenter
+        deler = deler.map((d) => (url.endsWith(d.id) ? { ...d, ...innhold } : d))
+      } else if (kall.some((k) => k.metode === 'PUT')) await delerVenter
       return Response.json(metode === 'PUT' ? deler[0] : deler)
     }
     return Response.json([])
@@ -236,6 +244,8 @@ test('et tregt svar fra før endringen blir ikke stående, og lagringen venter i
   expect(radtekster()).toEqual([expect.stringContaining('4627-8/899')])
 })
 
+const knapper = () => screen.getAllByRole<HTMLButtonElement>('button', { name: /^Legg til/ })
+
 const lagtTil = (kall: ReturnType<typeof vis>) =>
   kall.filter((k) => k.metode === 'POST').map((k) => (k.innhold as { bnr: number }).bnr)
 
@@ -291,7 +301,6 @@ test('mens «Legg til alle» pågår, kan man ikke legge til mer, og et nytt for
     leggTilVenter: new Promise<void>((ferdig) => (slipp = ferdig)),
   })
   await seksjon()
-  const knapper = () => screen.getAllByRole<HTMLButtonElement>('button', { name: /^Legg til/ })
 
   trykk('Legg til alle')
 
@@ -307,4 +316,154 @@ test('mens «Legg til alle» pågår, kan man ikke legge til mer, og et nytt for
   trykk('Legg til alle')
 
   await waitFor(() => expect(screen.queryByRole('region', { name: 'Berørte eiendommer' })).toBeNull())
+})
+
+const sperret = () => knapper().map((k) => k.disabled)
+const holdt = <T = void,>() => {
+  let slipp: (verdi: T) => void = () => {}
+  const venter = new Promise<T>((ferdig) => (slipp = ferdig))
+  return { venter, slipp: (verdi: T) => slipp(verdi) }
+}
+const pause = () => new Promise((ferdig) => setTimeout(ferdig, 20))
+
+const redigerMur1 = async () => {
+  fireEvent.click(await screen.findByRole('button', { name: /^Mur 1/ }))
+  trykk('Endre punkter')
+}
+
+test('svikter hentingen etter tillegg, står radene og feilene deres igjen', async () => {
+  let nede = false
+  vis({
+    svar: () => {
+      const svar = nede ? null : liste(forslag(6), forslag(899))
+      nede = true
+      return svar
+    },
+    leggTilSvikter: [6],
+  })
+  await seksjon()
+
+  trykk('Legg til alle')
+
+  expect(await screen.findByText('Får ikke hentet berørte eiendommer')).toBeTruthy()
+  await waitFor(() => expect(rader()).toHaveLength(1))
+  expect(within(rader()[0]).getByRole('alert').textContent).toBe(
+    'Eiendommen ble ikke lagt til. Fant ingen teiggrense',
+  )
+  expect(screen.getByRole('button', { name: 'Prøv igjen' })).toBeTruthy()
+  // Tegningen er den samme, så det som står kan fortsatt legges til
+  expect(sperret()).toEqual([false, false])
+})
+
+test('mens forslagene oppdateres etter en endring, kan de gamle ikke legges til', async () => {
+  const nytt = holdt<Forslagsliste>()
+  let endret = false
+  vis({ svar: () => (endret ? nytt.venter : liste(forslag(6))) })
+  await seksjon()
+  await redigerMur1()
+
+  endret = true
+  trykk('dra et punkt')
+
+  expect(await screen.findByText('Oppdaterer berørte eiendommer …')).toBeTruthy()
+  expect(sperret()).toEqual([true, true])
+
+  nytt.slipp(liste(forslag(899)))
+
+  await waitFor(() => expect(sperret()).toEqual([false, false]))
+  expect(screen.queryByText('Oppdaterer berørte eiendommer …')).toBeNull()
+})
+
+test('svikter oppdateringen etter en endring, vises de gamle uten å kunne legges til', async () => {
+  let nede = false
+  vis({ svar: () => (nede ? null : liste(forslag(6))) })
+  await seksjon()
+  await redigerMur1()
+
+  nede = true
+  trykk('dra et punkt')
+
+  expect(await screen.findByText('Får ikke hentet berørte eiendommer')).toBeTruthy()
+  expect(sperret()).toEqual([true, true])
+})
+
+test('«Legg til alle» stopper ikke av at listen hentes på nytt underveis', async () => {
+  let første = true
+  const kall = vis({
+    svar: () => {
+      if (!første) return new Promise<Forslagsliste>(() => {})
+      første = false
+      return liste(forslag(6), forslag(900))
+    },
+  })
+  await seksjon()
+
+  trykk('Legg til alle')
+
+  await waitFor(() => expect(lagtTil(kall)).toEqual([6, 900]))
+})
+
+test('endres tegningen under «Legg til alle», legges ikke resten til fra den gamle listen', async () => {
+  const tillegg = holdt()
+  let endret = false
+  const kall = vis({
+    svar: () => (endret ? liste(forslag(6), forslag(900)) : liste(forslag(6), forslag(899), forslag(900))),
+    leggTilVenter: tillegg.venter,
+  })
+  await seksjon()
+  await redigerMur1()
+
+  trykk('Legg til alle')
+  await waitFor(() => expect(lagtTil(kall)).toEqual([6]))
+  endret = true
+  trykk('dra et punkt')
+  await waitFor(() => expect(rader()).toHaveLength(2))
+  tillegg.slipp()
+
+  await waitFor(() => expect(rader()).toHaveLength(1))
+  expect((await within(rader()[0]).findByRole('alert')).textContent).toBe(
+    'Eiendommen ble ikke lagt til. Tegningen ble endret underveis',
+  )
+  expect(lagtTil(kall)).toEqual([6])
+})
+
+test('et tillegg som blir ferdig mens geometrien lagres, flytter den ikke tilbake', async () => {
+  const tillegg = holdt()
+  const lagring = holdt()
+  vis({ svar: () => liste(forslag(6)), leggTilVenter: tillegg.venter, lagringVenter: lagring.venter })
+  await seksjon()
+  await redigerMur1()
+
+  trykk('Legg til')
+  trykk('dra et punkt')
+  await waitFor(() => expect(screen.getByTestId('geometri').textContent).toBe(JSON.stringify(flyttet)))
+  tillegg.slipp()
+  await screen.findByRole('button', { name: /^4627-8\/6/ })
+  await pause()
+
+  expect(screen.getByTestId('geometri').textContent).toBe(JSON.stringify(flyttet))
+  lagring.slipp()
+})
+
+test('et tillegg midt i en lagring gjør ikke at neste endring bygger på gamle data', async () => {
+  const tillegg = holdt()
+  const etterLagring = holdt()
+  const kall = vis({ svar: () => liste(forslag(6)), leggTilVenter: tillegg.venter, delerVenter: etterLagring.venter })
+  await seksjon()
+  await redigerMur1()
+  const lagringer = () => kall.filter((k) => k.metode === 'PUT')
+
+  trykk('Legg til')
+  const valgt = screen.getByRole('region', { name: 'Valgt tiltaksdel' })
+  fireEvent.change(within(valgt).getByLabelText('Navn'), { target: { value: 'Nordmuren' } })
+  fireEvent.click(within(valgt).getByRole('button', { name: 'Lagre' }))
+  await waitFor(() => expect(lagringer()).toHaveLength(1))
+  // Står i kø bak navnet
+  trykk('dra et punkt')
+  tillegg.slipp()
+  await pause()
+  etterLagring.slipp()
+
+  await waitFor(() => expect(lagringer()).toHaveLength(2))
+  expect(lagringer()[1].innhold).toMatchObject({ navn: 'Nordmuren', geometri: flyttet })
 })

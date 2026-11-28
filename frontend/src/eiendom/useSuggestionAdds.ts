@@ -1,30 +1,40 @@
-import { useIsMutating, useMutation } from '@tanstack/react-query'
+import { useIsMutating, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
-import { matrikkeltekst, type Forslag, type NyEiendom } from './api'
+import { forklaring } from '@/lib/request'
+import { bareMatrikkel, matrikkeltekst, type Forslag, type NyEiendom } from './api'
+import { tegningsversjon } from './queries'
 
 /** Tillegg fra forslagslisten, ett om gangen. Det som svikter, stopper ikke resten. */
 export function useSuggestionAdds(prosjektId: string, leggTil: (ny: NyEiendom) => Promise<unknown>) {
+  const klient = useQueryClient()
   const mutationKey = ['forslag-tillegg', prosjektId]
-  /** Siste feil per matrikkeltekst */
-  const [feil, setFeil] = useState<ReadonlyMap<string, Error>>(new Map())
-  const merk = (navn: string, nyFeil: Error | null) =>
+  /** Forklaringen på siste feil per matrikkeltekst, null når det ikke finnes noen */
+  const [feil, setFeil] = useState<ReadonlyMap<string, string | null>>(new Map())
+  /** Uten forklaring ryddes feilen bort */
+  const merk = (navn: string, nyFeil?: string | null) =>
     setFeil((før) => {
       const neste = new Map(før)
-      if (nyFeil) neste.set(navn, nyFeil)
-      else neste.delete(navn)
+      if (nyFeil === undefined) neste.delete(navn)
+      else neste.set(navn, nyFeil)
       return neste
     })
 
   const tillegg = useMutation({
     mutationKey,
     mutationFn: async (valgte: Forslag[]) => {
+      const versjon = tegningsversjon(klient, prosjektId)
       for (const forslag of valgte) {
-        const { kommunenummer, gnr, bnr, festenr } = forslag
-        merk(matrikkeltekst(forslag), null)
+        const navn = matrikkeltekst(forslag)
+        merk(navn)
+        // Listen de ble valgt fra gjelder ikke lenger, så eiendommen er kanskje ikke berørt
+        if (tegningsversjon(klient, prosjektId) !== versjon) {
+          merk(navn, 'Tegningen ble endret underveis')
+          continue
+        }
         try {
-          await leggTil({ kommunenummer, gnr, bnr, festenr, kilde: 'forslag' })
+          await leggTil({ ...bareMatrikkel(forslag), kilde: 'forslag' })
         } catch (e) {
-          merk(matrikkeltekst(forslag), e as Error)
+          merk(navn, forklaring(e as Error))
         }
       }
     },

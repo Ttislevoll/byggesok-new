@@ -14,11 +14,14 @@ internal static class SourceRequest
         {
             return await klient.GetFromJsonAsync<T>(url, ct) ?? throw new JsonException("Tomt svar");
         }
-        // TaskCanceledException uten avbrutt ct er tidsavbrudd
-        catch (Exception e) when (e is HttpRequestException or JsonException or TaskCanceledException
-                                  && !ct.IsCancellationRequested)
+        catch (Exception e) when (e is JsonException || UtenSvar(e, ct))
         {
             throw new SourceUnavailableException(e);
         }
     }
+
+    /// <summary>Kilden svarte ikke, eller ikke tidsnok.</summary>
+    public static bool UtenSvar(Exception e, CancellationToken ct) =>
+        // TaskCanceledException uten avbrutt ct er tidsavbrudd
+        e is HttpRequestException or TaskCanceledException && !ct.IsCancellationRequested;
 }

@@ -1,8 +1,8 @@
 using System.Collections.Concurrent;
-using Byggesok.Api.Eiendom;
 using Byggesok.Api.MapServices;
+using Byggesok.Api.Prosjekter;
 
-namespace Byggesok.Api.Prosjekter;
+namespace Byggesok.Api.Eiendom;
 
 /// <summary>En berørt eiendom som ikke er i prosjektet.</summary>
 /// <param name="Adresser">null når adressene ikke kunne hentes.</param>
@@ -27,11 +27,11 @@ public class SuggestionService(TeigClient teiger, AddressClient adresser)
         // Ett spørsmål per tiltaksdel, så det er kjent hvem som berører hva. null er et spørsmål uten svar.
         var treff = new TeigTreff?[deler.Count];
         SourceUnavailableException? svikt = null;
-        await Parallel.ForAsync(0, deler.Count, Valg(ct), async (i, avbryt) =>
+        await Parallel.ForAsync(0, deler.Count, Parallellgrense(ct), async (i, avbryt) =>
         {
             try
             {
-                treff[i] = await teiger.Berørt(deler[i].Geometri, avbryt);
+                treff[i] = await teiger.BerørteTeiger(deler[i].Geometri, avbryt);
             }
             catch (SourceUnavailableException e)
             {
@@ -49,7 +49,7 @@ public class SuggestionService(TeigClient teiger, AddressClient adresser)
             .ToList();
 
         var funnet = new ConcurrentDictionary<Matrikkel, IReadOnlyList<string>>();
-        await Parallel.ForEachAsync(berørt, Valg(ct), async (eiendom, avbryt) =>
+        await Parallel.ForEachAsync(berørt, Parallellgrense(ct), async (eiendom, avbryt) =>
         {
             var m = eiendom.Key;
             try
@@ -70,6 +70,6 @@ public class SuggestionService(TeigClient teiger, AddressClient adresser)
         return new Forslagsliste(forslag, treff.Any(t => t is null || t.Avkortet));
     }
 
-    private static ParallelOptions Valg(CancellationToken ct) =>
+    private static ParallelOptions Parallellgrense(CancellationToken ct) =>
         new() { MaxDegreeOfParallelism = Samtidige, CancellationToken = ct };
 }

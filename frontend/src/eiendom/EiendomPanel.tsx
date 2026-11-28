@@ -4,7 +4,9 @@ import { createPortal } from 'react-dom'
 import { Button } from '@/components/ui/button'
 import { forklaring } from '@/lib/request'
 import { useMapContent } from '@/map/mapContent'
+import { AddError } from './AddError'
 import {
+  bareMatrikkel,
   hentPunkt,
   matrikkeltekst,
   sammeEiendom,
@@ -18,6 +20,7 @@ import { EiendomPopup } from './EiendomPopup'
 import { EiendomSearch } from './EiendomSearch'
 import { OppslagStatus } from './OppslagStatus'
 import { useOppslag } from './queries'
+import { useSuggestionMap, type ForslagIKartet } from './useSuggestionMap'
 
 /** En eiendom som er lagt til i prosjektet. */
 export type TillagtEiendom = Eiendom & { id: string; hentet?: string }
@@ -36,18 +39,6 @@ type Props = {
   forslagsliste?: (kart: ForslagIKartet) => ReactNode
 }
 
-/** Det en rad i forslagslisten kan gjøre med kartet */
-export type ForslagIKartet = {
-  valgt: Matrikkel | null
-  /** Eiendomsinfoen om det valgte forslaget */
-  info: ReactNode
-  velg: (forslag: Matrikkel) => void
-  /** Pekeren er over et forslag, eller ikke lenger */
-  pek: (forslag: Matrikkel | null) => void
-  /** Raden er borte, og kartet skal ikke vise den lenger */
-  forlat: (forslag: Matrikkel) => void
-}
-
 type Valg = { treff: Matrikkel } | { forslag: Matrikkel } | { lagret: string } | null
 
 const ingen: never[] = []
@@ -61,12 +52,10 @@ export function EiendomPanel({ eiendommer, lastet, listefeil, kommunenummer, kom
   // Nytt nummer gir et tomt søkefelt
   const [søkNummer, setSøkNummer] = useState(0)
   const [boks] = useState(() => document.createElement('div'))
-  const [pekt, setPekt] = useState<Matrikkel | null>(null)
 
   const valgtForslag = valg && 'forslag' in valg ? valg.forslag : null
   // Et søketreff eller et forslag: begge slås opp, vises og zoomes til
   const treff = valg && 'treff' in valg ? valg.treff : valgtForslag
-  const pektOppslag = useOppslag(pekt)
   const oppslag = useOppslag(treff)
   const funnet = treff ? oppslag.data : undefined
   const valgtLagret = valg && 'lagret' in valg ? eiendommer.find((e) => e.id === valg.lagret) : undefined
@@ -92,8 +81,8 @@ export function EiendomPanel({ eiendommer, lastet, listefeil, kommunenummer, kom
     },
   })
 
-  function leggTilFra(kilde: NyEiendom['kilde'], { kommunenummer, gnr, bnr, festenr }: Matrikkel) {
-    tillegg.mutate({ kommunenummer, gnr, bnr, festenr, kilde })
+  function leggTilFra(kilde: NyEiendom['kilde'], eiendom: Matrikkel) {
+    tillegg.mutate({ ...bareMatrikkel(eiendom), kilde })
   }
 
   // Rydder bort en gammel feil. Et pågående tillegg nullstilles ikke.
@@ -108,10 +97,16 @@ export function EiendomPanel({ eiendommer, lastet, listefeil, kommunenummer, kom
     setValg(nytt)
   }
 
-  const forlat = useCallback((forslag: Matrikkel) => {
-    setPekt((nå) => (nå && sammeEiendom(nå, forslag) ? null : nå))
+  // Et valgt forslag som forsvinner fra listen, skal ikke bli stående i kartet
+  const glemForslag = useCallback((forslag: Matrikkel) => {
     setValg((nå) => (nå && 'forslag' in nå && sammeEiendom(nå.forslag, forslag) ? null : nå))
   }, [])
+  const forslagskart = useSuggestionMap({
+    valgt: valgtForslag,
+    oppslag,
+    velg: (forslag) => velg({ forslag }),
+    glem: glemForslag,
+  })
 
   // Zoomer til et søketreff eller forslag når teigene er hentet. Ny liste, så det skjer også når samme treff velges igjen.
   const [zoometTil, setZoometTil] = useState<Valg>(null)
@@ -134,7 +129,7 @@ export function EiendomPanel({ eiendommer, lastet, listefeil, kommunenummer, kom
     [glemFeil, setValg, setPunkt],
   )
   const iBoksen = useMemo(() => (punkt ? { posisjon: punkt, element: boks } : null), [punkt, boks])
-  const fremhevedeTeiger = pektOppslag.data?.teiger ?? ingen
+  const { fremhevedeTeiger } = forslagskart
   useMapContent(
     useMemo(
       () => ({
@@ -201,11 +196,7 @@ export function EiendomPanel({ eiendommer, lastet, listefeil, kommunenummer, kom
         onVelg={(treff) => velg({ treff })}
         onLeggTil={(treff) => leggTilFra('søk', treff)}
       />
-      {tillegg.isError && (
-        <p role="alert" className="text-sm text-destructive">
-          Eiendommen ble ikke lagt til{forklaring(tillegg.error) && `. ${forklaring(tillegg.error)}`}
-        </p>
-      )}
+      {tillegg.isError && <AddError forklaring={forklaring(tillegg.error)} />}
       {!valgtForslag && <OppslagStatus henter={oppslag.isFetching} feil={oppslag.error} />}
       {!valgtForslag && funnet && (
         <EiendomInfo eiendom={funnet} kommunenavn={funnet.kommunenavn}>
@@ -224,18 +215,7 @@ export function EiendomPanel({ eiendommer, lastet, listefeil, kommunenummer, kom
   const tom = lastet && eiendommer.length === 0
   const forslag = (
     <Fragment key="forslag">
-      {handlinger.forslagsliste?.({
-        valgt: valgtForslag,
-        info: valgtForslag && (
-          <>
-            <OppslagStatus henter={oppslag.isFetching} feil={oppslag.error} />
-            {funnet && <EiendomInfo eiendom={funnet} kommunenavn={funnet.kommunenavn} />}
-          </>
-        ),
-        velg: (forslag) => velg({ forslag }),
-        pek: setPekt,
-        forlat,
-      })}
+      {handlinger.forslagsliste?.(forslagskart.kart)}
     </Fragment>
   )
 

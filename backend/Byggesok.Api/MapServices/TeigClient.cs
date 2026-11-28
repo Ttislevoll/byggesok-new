@@ -15,9 +15,6 @@ public class TeigClient(HttpClient klient)
 {
     private const int Maksantall = 1000;
 
-    // Meter. Tåler bare avrundingen i tallene, og er ingen sikkerhetsavstand.
-    private const double Toleranse = 0.01;
-
     private const string Srs = "urn:ogc:def:crs:EPSG::25832";
 
     private static readonly XNamespace Wfs = "http://www.opengis.net/wfs/2.0";
@@ -31,7 +28,7 @@ public class TeigClient(HttpClient klient)
     /// Matrikkelenhetene på hver teig som geometrien (EPSG:25832) overlapper eller rører.
     /// Teiger uten matrikkelnummer, som veier og vann, har ingen.
     /// </summary>
-    public async Task<TeigTreff> Berørt(Geometry geometri, CancellationToken ct)
+    public async Task<TeigTreff> BerørteTeiger(Geometry geometri, CancellationToken ct)
     {
         try
         {
@@ -40,10 +37,9 @@ public class TeigClient(HttpClient klient)
             svar.EnsureSuccessStatusCode();
             return Les(XDocument.Parse(await svar.Content.ReadAsStringAsync(ct)), geometri);
         }
-        // TaskCanceledException uten avbrutt ct er tidsavbrudd
-        catch (Exception e) when (e is HttpRequestException or XmlException or FormatException
-                                      or NullReferenceException or ArgumentException or TaskCanceledException
-                                  && !ct.IsCancellationRequested)
+        // ArgumentException er en ring som ikke henger sammen
+        catch (Exception e) when (e is XmlException or FormatException or ArgumentException
+                                  || SourceRequest.UtenSvar(e, ct))
         {
             throw new SourceUnavailableException(e);
         }
@@ -52,7 +48,7 @@ public class TeigClient(HttpClient klient)
     private static string Forespørsel(Geometry geometri)
     {
         // Tjenesten er upålitelig når noe bare så vidt rører, så det spørres litt videre enn toleransen
-        var område = (Polygon)geometri.Buffer(2 * Toleranse);
+        var område = (Polygon)geometri.Buffer(2 * BoundaryTolerance.Meter);
         return new XElement(Wfs + "GetFeature",
             new XAttribute("service", "WFS"),
             new XAttribute("version", "2.0.0"),
@@ -92,7 +88,7 @@ public class TeigClient(HttpClient klient)
         // numberReturned er alltid 0 hos tjenesten, så medlemmene må telles
         var teiger = rot.Elements(Wfs + "member").Elements(App + "Teig").ToList();
         var berørt = teiger
-            .Where(teig => Flate(teig).Distance(geometri) <= Toleranse)
+            .Where(teig => Flate(teig).Distance(geometri) <= BoundaryTolerance.Meter)
             .Select(teig => (IReadOnlyList<Matrikkel>)Matrikkelenheter(teig).ToList())
             .ToList();
         return new TeigTreff(berørt, avkortetAvKilden || teiger.Count >= Maksantall);
@@ -100,19 +96,20 @@ public class TeigClient(HttpClient klient)
 
     private static Polygon Flate(XElement teig)
     {
-        var flate = teig.Element(App + "område")!.Element(Gml + "Polygon")!;
+        var flate = Del(Del(teig, App + "område"), Gml + "Polygon");
         return new Polygon(
-            LesRing(flate.Element(Gml + "exterior")!),
+            LesRing(Del(flate, Gml + "exterior")),
             flate.Elements(Gml + "interior").Select(LesRing).ToArray());
     }
 
     private static LinearRing LesRing(XElement ring)
     {
-        var tall = ring.Element(Gml + "LinearRing")!.Element(Gml + "posList")!.Value
+        var tall = Del(Del(ring, Gml + "LinearRing"), Gml + "posList").Value
             .Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)
             .Select(t => double.Parse(t, CultureInfo.InvariantCulture))
             .ToArray();
-        return new LinearRing(tall.Chunk(2).Select(par => new Coordinate(par[0], par[^1])).ToArray());
+        if (tall.Length % 2 != 0) throw new FormatException("Oddetall koordinater");
+        return new LinearRing(tall.Chunk(2).Select(par => new Coordinate(par[0], par[1])).ToArray());
     }
 
     private static IEnumerable<Matrikkel> Matrikkelenheter(XElement teig) =>
@@ -121,7 +118,11 @@ public class TeigClient(HttpClient klient)
         let bnr = Tall(enhet, "bruksnummer")
         // 0/0 og 0/1 er areal uten matrikkelnummer
         where gnr > 0 && bnr > 0
-        select new Matrikkel(enhet.Element(App + "kommunenummer")!.Value, gnr, bnr, Tall(enhet, "festenummer"));
+        select new Matrikkel(Del(enhet, App + "kommunenummer").Value, gnr, bnr, Tall(enhet, "festenummer"));
+
+    /// <summary>Et element svaret må ha.</summary>
+    private static XElement Del(XElement i, XName navn) =>
+        i.Element(navn) ?? throw new FormatException($"Teigsvaret mangler {navn.LocalName}");
 
     private static int Tall(XElement enhet, string navn) =>
         (int?)enhet.Element(App + navn) ?? 0;

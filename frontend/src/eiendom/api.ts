@@ -26,6 +26,14 @@ export type Kommune = { kommunenummer: string; kommunenavn: string; fylkesnavn: 
 export const matrikkeltekst = (m: Matrikkel) =>
   `${m.kommunenummer}-${m.gnr}/${m.bnr}${m.festenr ? `/${m.festenr}` : ''}`
 
+/** Bare matrikkelnummeret, uten det andre som måtte følge med */
+export const bareMatrikkel = ({ kommunenummer, gnr, bnr, festenr }: Matrikkel): Matrikkel => ({
+  kommunenummer,
+  gnr,
+  bnr,
+  festenr,
+})
+
 export const sammeEiendom = (a: Matrikkel, b: Matrikkel) => matrikkeltekst(a) === matrikkeltekst(b)
 
 export const søkAdresser = async (sok: string, kommunenummer: string | null): Promise<Søkesvar> => {

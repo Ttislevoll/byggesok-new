@@ -153,6 +153,24 @@ public class SuggestionTests : IClassFixture<TestApp>
         Assert.Equal(HttpStatusCode.BadGateway, svar.StatusCode);
     }
 
+    [Theory]
+    // Teig uten område
+    [InlineData("<app:Teig/>")]
+    // Oddetall koordinater
+    [InlineData("<app:Teig><app:område><gml:Polygon><gml:exterior><gml:LinearRing><gml:posList>0 0 10 0 10 10 0</gml:posList></gml:LinearRing></gml:exterior></gml:Polygon></app:område></app:Teig>")]
+    // Matrikkelenhet uten kommunenummer
+    [InlineData("<app:Teig><app:område><gml:Polygon><gml:exterior><gml:LinearRing><gml:posList>0 0 10 0 10 10 0 10 0 0</gml:posList></gml:LinearRing></gml:exterior></gml:Polygon></app:område><app:matrikkelenhet><app:Matrikkelenhet><app:gardsnummer>8</app:gardsnummer><app:bruksnummer>1</app:bruksnummer></app:Matrikkelenhet></app:matrikkelenhet></app:Teig>")]
+    public async Task Et_teigsvar_som_mangler_noe_regnes_som_at_kilden_svikter(string teig)
+    {
+        var prosjekt = await NyttProsjekt();
+        await Tegn(prosjekt, Midt);
+        app.Kartverket.Wfs = _ => Teiger($"<wfs:member>{teig}</wfs:member>");
+
+        var svar = await klient.GetAsync($"{prosjekt}/forslag");
+
+        Assert.Equal(HttpStatusCode.BadGateway, svar.StatusCode);
+    }
+
     [Fact]
     public async Task Svikter_ett_av_flere_spørsmål_er_svaret_ufullstendig()
     {
