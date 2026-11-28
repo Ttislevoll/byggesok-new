@@ -230,3 +230,25 @@ test('mens sjekken kjøres på nytt sies det fra, og et tregt svar fra før endr
   expect(radtekster()).toEqual([expect.stringContaining('Plan 3')])
   expect(screen.queryByText('Sjekker planforslag på nytt …')).toBeNull()
 })
+
+const utdatert = 'Listen er fra før siste sjekk og kan være utdatert.'
+
+test('svikter sjekken etter en endring, merkes radene fra før som mulig utdaterte', async () => {
+  let nede = false
+  vis({ svar: () => (nede ? null : liste(forslag('499'))) })
+  await seksjon()
+  await redigerMur()
+  expect(screen.queryByText(utdatert)).toBeNull()
+
+  nede = true
+  trykk('dra et punkt')
+
+  expect(await screen.findByText(utdatert)).toBeTruthy()
+  expect(screen.getByRole('alert').textContent).toBe('Får ikke sjekket planforslag')
+  expect(rader()).toHaveLength(1)
+
+  nede = false
+  trykk('Prøv igjen')
+
+  await waitFor(() => expect(screen.queryByText(utdatert)).toBeNull())
+})

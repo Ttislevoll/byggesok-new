@@ -32,11 +32,12 @@ backend/
   Byggesok.Api/
     Prosjekter/      prosjekter og tiltaksdeler
     Eiendom/         søk, teiger, forslag fra tegning
+    Plans/           planforslag
     MapServices/     klienter mot offentlige tjenester
     Database/        DbContext og Migrations
   Byggesok.Tests/
 frontend/src/
-  map/  drawing/  eiendom/  layers/  prosjekter/
+  map/  drawing/  eiendom/  layers/  plans/  prosjekter/
 ```
 
 ### Datamodell

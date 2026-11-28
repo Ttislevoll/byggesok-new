@@ -20,12 +20,16 @@ public class FakeKartverket : HttpMessageHandler
     /// <summary>DiBKs svar på hvert oppslag etter planforslag. Uten planer til vanlig.</summary>
     public Func<Uri, HttpResponseMessage> Plan { get; set; } = IngenPlaner;
 
+    /// <summary>Oppslagene DiBK aldri svarer på.</summary>
+    public Func<Uri, bool> PlanHenger { get; set; } = _ => false;
+
     /// <summary>User-Agent i hvert kall til DiBK.</summary>
     public ConcurrentQueue<string> PlanAvsendere { get; } = new();
 
     public void Nullstill()
     {
         Plan = IngenPlaner;
+        PlanHenger = _ => false;
         PlanAvsendere.Clear();
         AdresserSvikter = false;
         Wfs = IngenTeiger;
@@ -58,6 +62,7 @@ public class FakeKartverket : HttpMessageHandler
         if (url.Host == "nap.ft.dibk.no")
         {
             PlanAvsendere.Enqueue(request.Headers.UserAgent.ToString());
+            if (PlanHenger(url)) await Task.Delay(Timeout.Infinite, ct);
             return Plan(url);
         }
 

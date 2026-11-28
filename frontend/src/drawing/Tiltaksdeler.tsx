@@ -32,10 +32,12 @@ type Props = {
   prosjektId: string
   /** Kalles når man skal arbeide med tiltaksdelene, så de ikke er skjult. Må være stabil. */
   onVisLaget: () => void
+  /** Om det tegnes eller redigeres i kartet, så laget ikke kan skjules. Må være stabil. */
+  onArbeid: (pågår: boolean) => void
 }
 
 /** Tegning, liste og valg av tiltaksdelene i et prosjekt. */
-export function Tiltaksdeler({ prosjektId, onVisLaget }: Props) {
+export function Tiltaksdeler({ prosjektId, onVisLaget, onArbeid }: Props) {
   const endringer = useTiltaksdelChanges(prosjektId)
   const høyre = useContext(RightColumnContext)
   const deler = useQuery(tiltaksdelvalg(prosjektId))
@@ -55,6 +57,8 @@ export function Tiltaksdeler({ prosjektId, onVisLaget }: Props) {
   const valgt = liste.find((d) => d.id === valgtId)
 
   const redigering = redigert && redigert.id === valgt?.id ? redigert.type : null
+  const arbeider = verktøy !== null || redigering !== null
+  useEffect(() => onArbeid(arbeider), [arbeider, onArbeid])
   const kladd = useFieldDraft(valgt)
   const ulagredeFelter = kladd.ulagretId !== null
   /** Tiltaksdelen man vil bytte til, mens man spørres om de ulagrede feltene */

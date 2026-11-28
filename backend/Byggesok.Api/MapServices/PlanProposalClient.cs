@@ -6,18 +6,20 @@ namespace Byggesok.Api.MapServices;
 
 /// <param name="Status">Koden fra kodelisten for planstatus.</param>
 /// <param name="Område">Hele planområdet i EPSG:25832.</param>
-public record PlanOmråde(string? Kommunenummer, string? PlanId, string? Plannavn, string? Status, Geometry Område);
+public record Planområde(string? Kommunenummer, string? PlanId, string? Plannavn, string? Status, Geometry Område);
 
 /// <summary>DiBKs WMS-tjenester for planforslag (NAP).</summary>
 public class PlanProposalClient(HttpClient klient)
 {
+    public const string Kilde = "DiBK";
+
     /// <summary>Flest planområder tjenesten spørres om i ett punkt.</summary>
     public const int Maksantall = 50;
 
     private static readonly GeometryFactory Fabrikk = new(new PrecisionModel(), 25832);
 
     /// <summary>Planområdene i en tjeneste ved et punkt i EPSG:25832.</summary>
-    public async Task<IReadOnlyList<PlanOmråde>> VedPunkt(
+    public async Task<IReadOnlyList<Planområde>> VedPunkt(
         string tjeneste, string lag, Coordinate punkt, CancellationToken ct)
     {
         // 101 x 101 piksler på 1 m med punktet i midten. BUFFER dekker det som ligger mellom prøvepunktene
@@ -35,17 +37,17 @@ public class PlanProposalClient(HttpClient klient)
                                       or ArgumentException or IndexOutOfRangeException
                                   || SourceRequest.UtenSvar(e, ct))
         {
-            throw new SourceUnavailableException(e, "DiBK");
+            throw new SourceUnavailableException(e, Kilde);
         }
     }
 
-    private static PlanOmråde Les(JsonElement feature)
+    private static Planområde Les(JsonElement feature)
     {
         var egenskaper = feature.GetProperty("properties");
         string? Tekst(string navn) =>
             egenskaper.TryGetProperty(navn, out var verdi) ? verdi.GetString() : null;
 
-        return new PlanOmråde(
+        return new Planområde(
             Tekst("arealplanId.kommunenummer"), Tekst("arealplanId.planidentifikasjon"),
             Tekst("plannavn"), Tekst("planstatus"), Område(feature.GetProperty("geometry")));
     }

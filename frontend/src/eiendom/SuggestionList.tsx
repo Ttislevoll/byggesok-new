@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { useEffect } from 'react'
+import { SourceStatus } from '@/components/SourceStatus'
 import { Button } from '@/components/ui/button'
 import { tiltaksdelvalg } from '@/drawing/queries'
 import { AddError } from './AddError'
@@ -50,28 +51,20 @@ export function SuggestionList({ prosjektId, eiendommer, kommunenummer, leggTil,
 
   return (
     <section aria-label="Berørte eiendommer" className="flex flex-col items-start gap-2 text-sm">
-      {henter && <p role="status">Henter berørte eiendommer …</p>}
-      {!henter && hentet.isError && (
-        <p role="alert" className="text-destructive">
-          Får ikke hentet berørte eiendommer
-        </p>
-      )}
-      {visListe && (
-        <>
-          <h2 className="text-base font-semibold">Berørte eiendommer utenfor prosjektet ({rader.length})</h2>
-          {utdatert && !hentet.isError && <p role="status">Oppdaterer berørte eiendommer …</p>}
-          {ufullstendig && (
-            <p role="alert" className="text-destructive">
-              Svaret er ufullstendig. Det kan være flere berørte eiendommer.
-            </p>
-          )}
-        </>
-      )}
-      {!henter && (hentet.isError || mangler) && (
-        <Button variant="outline" size="sm" disabled={hentet.isFetching} onClick={() => void hentet.refetch()}>
-          Prøv igjen
-        </Button>
-      )}
+      <SourceStatus
+        henter={henter && 'Henter berørte eiendommer …'}
+        feil={!henter && hentet.isError && 'Får ikke hentet berørte eiendommer'}
+        ufullstendig={visListe && ufullstendig && 'Svaret er ufullstendig. Det kan være flere berørte eiendommer.'}
+        onPrøvIgjen={!henter && (hentet.isError || mangler) && hentet.refetch}
+        opptatt={hentet.isFetching}
+      >
+        {visListe && (
+          <>
+            <h2 className="text-base font-semibold">Berørte eiendommer utenfor prosjektet ({rader.length})</h2>
+            {utdatert && !hentet.isError && <p role="status">Oppdaterer berørte eiendommer …</p>}
+          </>
+        )}
+      </SourceStatus>
       {visListe && (
         <>
           <p className="text-xs text-muted-foreground">Matrikkelgrensene kan være upresise.</p>

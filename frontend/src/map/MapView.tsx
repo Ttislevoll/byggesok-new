@@ -1,7 +1,6 @@
 import { defaults as standardKontroller } from 'ol/control/defaults'
 import { boundingExtent } from 'ol/extent'
 import { defaults as standardInteraksjoner } from 'ol/interaction/defaults'
-import type BaseLayer from 'ol/layer/Base'
 import Map from 'ol/Map'
 import { unByKey } from 'ol/Observable'
 import Overlay from 'ol/Overlay'
@@ -9,6 +8,7 @@ import 'ol/ol.css'
 import { useEffect, useRef, useState } from 'react'
 import type { Geometri } from '@/drawing/api'
 import { DrawingToolbar } from '@/drawing/DrawingToolbar'
+import { planslag } from '@/plans/kinds'
 import { nyttSenter, startTegning, tiltaksdelFeature } from './drawingSetup'
 import { startRedigering } from './editingSetup'
 import type { Kartlag, MapContent } from './mapContent'
@@ -73,7 +73,7 @@ export function MapView(innhold: MapContent) {
     kart.on('pointermove', (hendelse) => {
       piksel = hendelse.pixel
       setPeker(hendelse.coordinate)
-      const teig = kart.forEachFeatureAtPixel(hendelse.pixel, (f) => f, { layerFilter: (l) => l === lag.lagrede })
+      const teig = kart.forEachFeatureAtPixel(hendelse.pixel, (f) => f, { layerFilter: (l) => l === lag.eiendommer })
       hold((teig?.get('eiendom') as string | undefined) ?? null)
     })
     kart.getViewport()!.addEventListener('pointerleave', () => hold(null))
@@ -99,25 +99,18 @@ export function MapView(innhold: MapContent) {
 
   // Står foran effekten som setter synligheten, så en feil som glemmes der også blir meldt
   useEffect(() => {
-    const lyttere = (['reguleringsplan', 'kommuneplan'] as const).map((plan) =>
+    const lyttere = planslag.map((plan) =>
       lag[plan].on('propertychange', () => onPlanfeil(plan, lag[plan].get('feilet') as boolean)),
     )
     return () => unByKey(lyttere)
   }, [lag, onPlanfeil])
 
   useEffect(() => {
-    const kartlag: Record<Kartlag, BaseLayer> = {
-      kommuneplan: lag.kommuneplan,
-      reguleringsplan: lag.reguleringsplan,
-      eiendomsgrenser: lag.eiendomsgrenser,
-      eiendommer: lag.lagrede,
-      tiltaksdeler: lag.tiltaksdeler,
-    }
-    for (const [navn, ett] of Object.entries(kartlag)) ett.setVisible(synlige[navn as Kartlag])
+    for (const navn of Object.keys(synlige) as Kartlag[]) lag[navn].setVisible(synlige[navn])
   }, [lag, synlige])
 
   useEffect(() => {
-    const kilde = lag.lagrede.getSource()!
+    const kilde = lag.eiendommer.getSource()!
     kilde.clear()
     for (const { id, teiger } of lagrede) {
       const features = teigFeatures(teiger)

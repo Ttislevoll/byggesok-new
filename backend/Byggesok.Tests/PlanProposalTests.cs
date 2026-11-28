@@ -3,6 +3,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Web;
+using Microsoft.AspNetCore.Hosting;
 
 namespace Byggesok.Tests;
 
@@ -26,7 +27,7 @@ public class PlanProposalTests : IClassFixture<TestApp>
     {
         var prosjekt = await NyttProsjekt();
         await Tegn(prosjekt, Lønvarden);
-        app.Kartverket.Plan = url => Reguleringsplan(url) ? Fil("planforslag-lonvarden.json") : Planer();
+        app.Kartverket.Plan = url => Reguleringsplan(url) ? Fil("plan-proposal-lonvarden.json") : Planer();
 
         var svar = await Planforslag(prosjekt);
 
@@ -44,7 +45,7 @@ public class PlanProposalTests : IClassFixture<TestApp>
     {
         var prosjekt = await NyttProsjekt();
         await Tegn(prosjekt, """{"type":"punkt","koordinater":[284762,6716270]}""");
-        app.Kartverket.Plan = url => Reguleringsplan(url) ? Planer() : Fil("planforslag-kommuneplan.json");
+        app.Kartverket.Plan = url => Reguleringsplan(url) ? Planer() : Fil("plan-proposal-municipal.json");
 
         Assert.Equal(
             [
@@ -59,7 +60,7 @@ public class PlanProposalTests : IClassFixture<TestApp>
     {
         var prosjekt = await NyttProsjekt();
         await Tegn(prosjekt, """{"type":"punkt","koordinater":[290417,6702753]}""");
-        app.Kartverket.Plan = url => Reguleringsplan(url) ? Fil("planforslag-strusshamn.json") : Planer();
+        app.Kartverket.Plan = url => Reguleringsplan(url) ? Fil("plan-proposal-strusshamn.json") : Planer();
 
         Assert.Equal(
             ["4627|538|Strusshamn Nærsenter|reguleringsplan|Planlegging igangsatt"],
@@ -217,7 +218,7 @@ public class PlanProposalTests : IClassFixture<TestApp>
     {
         var prosjekt = await NyttProsjekt();
         await Tegn(prosjekt, Midt);
-        app.Kartverket.Plan = url => Reguleringsplan(url) ? Planer(Plan("1")) : Fil("planforslag-error.xml");
+        app.Kartverket.Plan = url => Reguleringsplan(url) ? Planer(Plan("1")) : Fil("plan-proposal-error.xml");
 
         var svar = await Planforslag(prosjekt);
 
@@ -238,6 +239,54 @@ public class PlanProposalTests : IClassFixture<TestApp>
 
         Assert.True((await Planforslag(prosjekt)).GetProperty("ufullstendig").GetBoolean());
     }
+
+    private const string LangLinje = """{"type":"linje","koordinater":[[0,0],[100000,0]]}""";
+
+    [Fact]
+    public async Task Er_kilden_helt_nede_gis_det_opp_uten_å_spørre_om_alle_punktene()
+    {
+        var prosjekt = await NyttProsjekt();
+        await Tegn(prosjekt, LangLinje);
+        app.Kartverket.Plan = _ => FakeKartverket.Xml("<html/>", HttpStatusCode.ServiceUnavailable);
+
+        var svar = await klient.GetAsync($"{prosjekt}/planforslag");
+
+        Assert.Equal(HttpStatusCode.BadGateway, svar.StatusCode);
+        // Noen få forsøk i hver tjeneste, ikke alle 48
+        Assert.InRange(app.Kartverket.PlanAvsendere.Count, 2, 22);
+    }
+
+    [Fact]
+    public async Task Svarer_kilden_aldri_sies_det_fra_innen_fristen()
+    {
+        var prosjekt = await NyttProsjekt();
+        await Tegn(prosjekt, LangLinje);
+        app.Kartverket.PlanHenger = _ => true;
+        using var utålmodig = MedKortFrist();
+
+        var svar = await utålmodig.GetAsync($"{prosjekt}/planforslag").WaitAsync(TimeSpan.FromSeconds(10));
+
+        Assert.Equal(HttpStatusCode.BadGateway, svar.StatusCode);
+    }
+
+    [Fact]
+    public async Task Henger_den_ene_tjenesten_gis_det_den_andre_fant_som_et_ufullstendig_svar()
+    {
+        var prosjekt = await NyttProsjekt();
+        await Tegn(prosjekt, LangLinje);
+        app.Kartverket.Plan = _ => Planer(Plan("1"));
+        app.Kartverket.PlanHenger = url => !Reguleringsplan(url);
+        using var utålmodig = MedKortFrist();
+
+        var svar = await utålmodig.GetFromJsonAsync<JsonElement>($"{prosjekt}/planforslag")
+            .WaitAsync(TimeSpan.FromSeconds(10));
+
+        Assert.True(svar.GetProperty("ufullstendig").GetBoolean());
+        Assert.Equal(["4627|1|Plan 1|reguleringsplan|Planforslag"], Rader(svar));
+    }
+
+    private HttpClient MedKortFrist() =>
+        app.WithWebHostBuilder(b => b.UseSetting("PlanProposals:Deadline", "00:00:01")).CreateClient();
 
     /// <summary>Er punktet det spørres om høyst 20 m fra planområdet på 10 x 10 meter?</summary>
     private static bool Nær(Uri url, int ost, int nord)

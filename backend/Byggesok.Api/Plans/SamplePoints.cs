@@ -18,13 +18,19 @@ public static class SamplePoints
         var avstand = new[] { Avstand, geometri.Length / Maksantall, Math.Sqrt(geometri.Area / Maksantall) }.Max();
         while (true)
         {
-            var punkter = Med(geometri, avstand).ToList();
+            var punkter = MedAvstand(geometri, avstand).ToList();
             if (punkter.Count <= Maksantall) return punkter;
+            // Større avstand hjelper ikke når den alt er større enn hele geometrien
+            if (avstand > geometri.EnvelopeInternal.Diameter) return Utvalg(punkter);
             avstand *= 1.5;
         }
     }
 
-    private static IEnumerable<Coordinate> Med(Geometry geometri, double avstand) => geometri switch
+    /// <summary>Maksantallet med punkter, jevnt fordelt i listen.</summary>
+    private static List<Coordinate> Utvalg(List<Coordinate> punkter) =>
+        Enumerable.Range(0, Maksantall).Select(i => punkter[i * punkter.Count / Maksantall]).ToList();
+
+    private static IEnumerable<Coordinate> MedAvstand(Geometry geometri, double avstand) => geometri switch
     {
         LineString linje => Langs(linje, avstand),
         Polygon flate => Langs(flate.ExteriorRing, avstand)
