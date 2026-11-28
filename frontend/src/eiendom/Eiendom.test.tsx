@@ -166,6 +166,21 @@ test('søket har ett felt, uten kommunevelger og matrikkelfelter', async () => {
   for (const navn of ['Kommune', 'Gnr', 'Bnr', 'Festenr']) expect(screen.queryByLabelText(navn)).toBeNull()
 })
 
+test('trefflisten lukkes ved klikk utenfor, og åpnes igjen i søkefeltet', async () => {
+  vis('/prosjekter/1')
+  await screen.findByText('Ingen eiendommer ennå.')
+  søk('Kleppev')
+  fireEvent.pointerDown(await treffet())
+  expect(screen.queryByRole('option')).toBeTruthy()
+
+  fireEvent.pointerDown(screen.getByTestId('kart'))
+  expect(screen.queryByRole('option')).toBeNull()
+  expect(søkefelt().value).toBe('Kleppev')
+
+  fireEvent.click(søkefelt())
+  expect(await treffet()).toBeTruthy()
+})
+
 test('viser merknaden og eiendommer uten adresse i trefflisten', async () => {
   vis('/prosjekter/1', { merknad: 'Eiendommer uten adresse vises ikke her.', utenAdresse: true })
   await screen.findByText('Ingen eiendommer ennå.')

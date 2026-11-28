@@ -9,7 +9,7 @@ import { MapView } from './MapView'
 export function MapLayout() {
   const [innhold, setInnhold] = useState(ingenting)
   const [høyre, setHøyre] = useState<HTMLElement | null>(null)
-  const [søk, setSøk] = useState<HTMLElement | null>(null)
+  const [søkeplass, setSøkeplass] = useState<HTMLElement | null>(null)
 
   return (
     <div className="grid h-full grid-cols-[20rem_minmax(0,1fr)_22rem] grid-rows-[minmax(0,1fr)]">
@@ -20,7 +20,7 @@ export function MapLayout() {
         </Link>
         <MapContentContext value={setInnhold}>
           <RightColumnContext value={høyre}>
-            <MapSearchContext value={søk}>
+            <MapSearchContext value={søkeplass}>
               <Outlet />
             </MapSearchContext>
           </RightColumnContext>
@@ -33,8 +33,8 @@ export function MapLayout() {
         <MapView {...innhold} />
         {/* Til høyre for zoomknappene. Bare innholdet tar imot musa. */}
         <div
-          ref={setSøk}
-          className="pointer-events-none absolute top-2 bottom-12 left-12 flex w-80 flex-col items-stretch *:pointer-events-auto"
+          ref={setSøkeplass}
+          className="pointer-events-none absolute top-2 bottom-20 left-12 flex w-80 flex-col items-stretch *:pointer-events-auto"
         />
       </main>
       <aside

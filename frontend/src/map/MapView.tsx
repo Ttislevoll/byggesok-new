@@ -24,8 +24,9 @@ import { formaterKoordinat } from './coordinate'
 import { startMåling } from './measureSetup'
 
 // minResolution: små eiendommer skal vises med litt omgivelser
+// Ekstra plass til venstre, så søkeboksen ikke dekker det som vises
 const vis = (kart: Map, område: number[]) =>
-  kart.getView().fit(område, { padding: [60, 60, 60, 60], minResolution: 0.33, duration: 400 })
+  kart.getView().fit(område, { padding: [60, 60, 60, 400], minResolution: 0.33, duration: 400 })
 
 export function MapView(innhold: MapContent) {
   const { lagrede, forhåndsvisning, utsnitt, startutsnitt, fremhevet, boks, onKlikk, onHover } = innhold

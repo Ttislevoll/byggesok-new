@@ -149,7 +149,7 @@ export function EiendomPanel({ eiendommer, lastet, listefeil, kommunenummer, kom
   )
 
   const liste = (
-    <section key="liste" className="flex flex-col gap-2 text-sm">
+    <section className="flex flex-col gap-2 text-sm">
       <h2 className="text-base font-semibold">Eiendommer</h2>
       {listefeil && (
         <p role="alert" className="text-destructive">

@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { useEffect, useId, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { forklaring } from '@/lib/request'
@@ -29,6 +29,16 @@ export function EiendomSearch({ kommunenummer, finnes, opptatt, onVelg, onLeggTi
   const [åpen, setÅpen] = useState(false)
   const [aktiv, setAktiv] = useState(-1)
   const kommuner = useKommuner()
+  const element = useRef<HTMLElement>(null)
+
+  // Trefflisten ligger over kartet. Fokus kan ikke brukes: kartet stopper det ved klikk.
+  useEffect(() => {
+    const utenfor = (e: PointerEvent) => {
+      if (!element.current?.contains(e.target as Node)) setÅpen(false)
+    }
+    document.addEventListener('pointerdown', utenfor, true)
+    return () => document.removeEventListener('pointerdown', utenfor, true)
+  }, [])
 
   const skrevet = tekst.trim()
   useEffect(() => {
@@ -60,7 +70,7 @@ export function EiendomSearch({ kommunenummer, finnes, opptatt, onVelg, onLeggTi
     kommuner.data?.find((k) => k.kommunenummer === nummer)?.kommunenavn ?? `kommune ${nummer}`
 
   return (
-    <section aria-label="Eiendomssøk" className="flex flex-col text-sm">
+    <section ref={element} aria-label="Eiendomssøk" className="flex flex-col text-sm">
       <Input
         role="combobox"
         aria-label="Adresse eller gnr/bnr"
@@ -70,6 +80,7 @@ export function EiendomSearch({ kommunenummer, finnes, opptatt, onVelg, onLeggTi
         aria-controls={`${id}treff`}
         aria-activedescendant={treff[aktiv] ? `${id}${aktiv}` : undefined}
         value={tekst}
+        onClick={() => setÅpen(true)}
         onChange={(e) => {
           setTekst(e.target.value)
           setÅpen(true)
