@@ -44,10 +44,3 @@ export const forslagsvalg = (prosjektId: string) =>
     staleTime: 5 * 60_000,
     retry: false,
   })
-
-/** Henter forslagene på nytt etter en endring. Det ventes ikke, siden kilden kan være treg. */
-export function oppdaterForslag(klient: QueryClient, prosjektId: string) {
-  const { queryKey } = forslagsvalg(prosjektId)
-  // Et pågående svar kan være fra før endringen, og må ikke bli stående
-  void klient.cancelQueries({ queryKey }).then(() => klient.invalidateQueries({ queryKey }))
-}

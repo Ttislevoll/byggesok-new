@@ -9,7 +9,7 @@ test('kartlagene ligger nedenfra og opp med kommuneplanen nederst og tiltaksdele
     'kommuneplan',
     'reguleringsplan',
     'eiendomsgrenser',
-    'lagrede',
+    'eiendommer',
     'forhåndsvisning',
     'fremhevet',
     'tiltaksdeler',

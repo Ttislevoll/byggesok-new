@@ -1,7 +1,8 @@
 import type { QueryClient } from '@tanstack/react-query'
 import { tiltaksdelvalg } from '@/drawing/queries'
-import { eiendomsvalg, merkTegningenEndret, oppdaterForslag } from '@/eiendom/queries'
-import { oppdaterPlanforslag } from '@/plans/queries'
+import { eiendomsvalg, forslagsvalg, merkTegningenEndret } from '@/eiendom/queries'
+import { hentPåNytt } from '@/lib/queries'
+import { planforslagsvalg } from '@/plans/queries'
 
 /** Hva som må hentes på nytt etter en endring i et prosjekt. */
 
@@ -25,6 +26,12 @@ export function iLagringskø<T>(klient: QueryClient, prosjektId: string, jobb: (
 // «Sist endret» og eiendommene på forsiden
 const oppdaterProsjekter = (klient: QueryClient) => klient.invalidateQueries({ queryKey: ['prosjekter'] })
 
+/** Svarene fra de offentlige kildene om det som er i prosjektet */
+function oppdaterKildesvar(klient: QueryClient, prosjektId: string) {
+  hentPåNytt(klient, forslagsvalg(prosjektId).queryKey)
+  hentPåNytt(klient, planforslagsvalg(prosjektId).queryKey)
+}
+
 /** Etter en endring av tiltaksdelene. Kalles fra lagringskøen. */
 export async function oppdaterEtterTegning(klient: QueryClient, prosjektId: string, geometriEndret: boolean) {
   if (geometriEndret) merkTegningenEndret(klient, prosjektId)
@@ -32,8 +39,7 @@ export async function oppdaterEtterTegning(klient: QueryClient, prosjektId: stri
     klient.invalidateQueries({ queryKey: tiltaksdelvalg(prosjektId).queryKey }),
     oppdaterProsjekter(klient),
   ])
-  oppdaterForslag(klient, prosjektId)
-  oppdaterPlanforslag(klient, prosjektId)
+  oppdaterKildesvar(klient, prosjektId)
 }
 
 /** Etter at en eiendom er lagt til eller fjernet. Venter ikke på lagringer som pågår. */
@@ -46,6 +52,5 @@ export async function oppdaterEtterEiendom(klient: QueryClient, prosjektId: stri
   void iLagringskø(klient, prosjektId, () =>
     klient.invalidateQueries({ queryKey: tiltaksdelvalg(prosjektId).queryKey }),
   )
-  oppdaterForslag(klient, prosjektId)
-  oppdaterPlanforslag(klient, prosjektId)
+  oppdaterKildesvar(klient, prosjektId)
 }

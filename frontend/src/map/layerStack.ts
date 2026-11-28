@@ -7,7 +7,7 @@ export function lagKartlagene() {
     kommuneplan: lagPlanlag('kommuneplan'),
     reguleringsplan: lagPlanlag('reguleringsplan'),
     eiendomsgrenser: lagEiendomsgrenser(),
-    lagrede: lagTeiglag('lagrede'),
+    eiendommer: lagTeiglag('eiendommer'),
     forhåndsvisning: lagTeiglag('forhåndsvisning'),
     fremhevet: lagTeiglag('fremhevet'),
     tiltaksdeler: lagTiltaksdellag(),

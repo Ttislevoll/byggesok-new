@@ -1,10 +1,11 @@
 import { kall } from '@/lib/request'
+import type { Planslag } from './kinds'
 
 export type Planforslag = {
   kommunenummer: string | null
   planId: string | null
   plannavn: string | null
-  slag: 'reguleringsplan' | 'kommuneplan'
+  slag: Planslag
   /** Planstatus i klartekst */
   status: string
 }

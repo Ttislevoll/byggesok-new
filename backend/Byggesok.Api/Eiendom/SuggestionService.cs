@@ -17,28 +17,14 @@ public record Forslagsliste(IReadOnlyList<Forslag> Forslag, bool Ufullstendig);
 /// <summary>Finner berørte eiendommer som mangler i et prosjekt.</summary>
 public class SuggestionService(TeigClient teiger, AddressClient adresser)
 {
-    private const int Samtidige = 6;
-
     /// <param name="deler">Tiltaksdelene i prosjektet.</param>
     /// <param name="iProsjektet">Eiendommene som allerede er med.</param>
     public async Task<Forslagsliste> Finn(
         IReadOnlyList<Tiltaksdel> deler, IReadOnlySet<Matrikkel> iProsjektet, CancellationToken ct)
     {
         // Ett spørsmål per tiltaksdel, så det er kjent hvem som berører hva. null er et spørsmål uten svar.
-        var treff = new TeigTreff?[deler.Count];
-        SourceUnavailableException? svikt = null;
-        await Parallel.ForAsync(0, deler.Count, Parallellgrense(ct), async (i, avbryt) =>
-        {
-            try
-            {
-                treff[i] = await teiger.BerørteTeiger(deler[i].Geometri, avbryt);
-            }
-            catch (SourceUnavailableException e)
-            {
-                svikt = e;
-            }
-        });
-        if (svikt is not null && treff.All(t => t is null)) throw svikt;
+        var treff = await SourceFanOut.SpørAlle(
+            deler, (del, avbryt) => teiger.BerørteTeiger(del.Geometri, avbryt), ct);
 
         var berørt = deler
             .SelectMany((del, i) => (treff[i]?.Teiger ?? []).SelectMany(enheter => enheter).Select(m => (m, del.Id)))
@@ -49,7 +35,7 @@ public class SuggestionService(TeigClient teiger, AddressClient adresser)
             .ToList();
 
         var funnet = new ConcurrentDictionary<Matrikkel, IReadOnlyList<string>>();
-        await Parallel.ForEachAsync(berørt, Parallellgrense(ct), async (eiendom, avbryt) =>
+        await Parallel.ForEachAsync(berørt, SourceFanOut.Grense(ct), async (eiendom, avbryt) =>
         {
             var m = eiendom.Key;
             try
@@ -70,6 +56,4 @@ public class SuggestionService(TeigClient teiger, AddressClient adresser)
         return new Forslagsliste(forslag, treff.Any(t => t is null || t.Avkortet));
     }
 
-    private static ParallelOptions Parallellgrense(CancellationToken ct) =>
-        new() { MaxDegreeOfParallelism = Samtidige, CancellationToken = ct };
 }

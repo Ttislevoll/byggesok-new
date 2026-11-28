@@ -242,3 +242,43 @@ test('seksjonen sier hva kartet ikke viser, og oppgir kilden til planene', async
   expect(seksjon.textContent).toContain('Planforslag vises ikke i kartet. Spør kommunen.')
   expect(seksjon.textContent).toContain('Kilde: Direktoratet for byggkvalitet og kommunene')
 })
+
+test.each([
+  ['tegning', 'Linje', 'Linje'],
+  ['punktredigering', 'Endre punkter', 'Ferdig'],
+  ['flytting', 'Flytt', 'Ferdig'],
+])('tiltaksdelene kan ikke skjules under %s', async (_, start, slutt) => {
+  vis()
+  fireEvent.click(await rad())
+  expect(bryter('Tiltaksdeler').disabled).toBe(false)
+
+  trykk(start)
+
+  expect(bryter('Tiltaksdeler').disabled).toBe(true)
+  // De andre lagene kan fortsatt slås av
+  expect(bryter('Eiendomsgrenser').disabled).toBe(false)
+
+  trykk(slutt)
+  expect(bryter('Tiltaksdeler').disabled).toBe(false)
+})
+
+test('får man ikke tegnforklaringen, sier raden for laget fra, og den hentes på nytt neste gang', async () => {
+  vis()
+  await rad()
+  slå('Kommuneplan')
+  const bilde = () => screen.queryByRole('img', { name: 'Tegnforklaring', hidden: true })
+
+  fireEvent.error(bilde()!)
+
+  expect(screen.getByText('Får ikke hentet kommuneplan').closest('li')).toBe(bryter('Kommuneplan').closest('li'))
+  expect(bilde()).toBeNull()
+  // Også kartbildet kan utebli, og det sies bare én gang
+  trykk('kommuneplan feiler')
+  expect(screen.getAllByText('Får ikke hentet kommuneplan')).toHaveLength(1)
+  trykk('kommuneplan hentet')
+
+  slå('Kommuneplan')
+  slå('Kommuneplan')
+  expect(bilde()).toBeTruthy()
+  expect(screen.queryByText(/Får ikke hentet/)).toBeNull()
+})

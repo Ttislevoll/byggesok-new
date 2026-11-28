@@ -14,7 +14,7 @@ import Style from 'ol/style/Style'
 import WMTSTileGrid from 'ol/tilegrid/WMTS'
 import View from 'ol/View'
 import type { Teig } from '@/eiendom/api'
-import type { Planlag } from './mapContent'
+import { plankilde, type Planslag } from '@/plans/kinds'
 
 // EUREF89 UTM sone 32, se docs/adr/0001-epsg-25832-i-hele-kjeden.md
 const utm32 = new Projection({ code: 'EPSG:25832', units: 'm' })
@@ -65,7 +65,7 @@ const dibk = 'https://nap.ft.dibk.no/services/wms'
 
 // `lag` går nedenfra og opp: bebyggelsesplaner over vertikalnivå 2, kommunedelplan over kommuneplan.
 // Gruppelaget i `tegnforklaring` har den samme tegnforklaringen som hele planlaget.
-const planlag = {
+const planlag: Record<Planslag, { url: string; lag: string; tegnforklaring: string }> = {
   reguleringsplan: {
     url: `${dibk}/reguleringsplaner`,
     lag: 'vertikalniva_2,bebyggelsesplan_vn2',
@@ -75,13 +75,13 @@ const planlag = {
 }
 
 /** Adressen til bildet med tegnforklaringen for et planlag */
-export function tegnforklaring(plan: Planlag) {
+export function tegnforklaring(plan: Planslag) {
   const { url, tegnforklaring } = planlag[plan]
   return `${url}?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetLegendGraphic&FORMAT=image/png&LAYER=${tegnforklaring}`
 }
 
 /** Et planlag fra DiBK, av fra start. Egenskapen `feilet` sier om kartbildet uteble. */
-export function lagPlanlag(plan: Planlag) {
+export function lagPlanlag(plan: Planslag) {
   const { url, lag } = planlag[plan]
   const visning = new ImageLayer<ImageWMS>({ visible: false, opacity: 0.6 })
   const meld = (feilet: boolean) => visning.set('feilet', feilet)
@@ -92,7 +92,7 @@ export function lagPlanlag(plan: Planlag) {
       url,
       params: { LAYERS: lag },
       projection: utm32,
-      attributions: 'Kilde: Direktoratet for byggkvalitet og kommunene',
+      attributions: plankilde,
     })
     // Et sent svar på et eldre utsnitt, eller fra en forkastet kilde, teller ikke
     let siste: unknown
@@ -129,12 +129,12 @@ export function lagKartvisning() {
 }
 
 const teigstiler = {
-  lagrede: { farge: '#1d4ed8', fyll: 'rgba(29, 78, 216, 0.15)', bredde: 2.5, strek: undefined },
+  eiendommer: { farge: '#1d4ed8', fyll: 'rgba(29, 78, 216, 0.15)', bredde: 2.5, strek: undefined },
   forhåndsvisning: { farge: '#c2410c', fyll: 'rgba(194, 65, 12, 0.1)', bredde: 2.5, strek: [8, 6] },
   fremhevet: { farge: '#1d4ed8', fyll: 'rgba(29, 78, 216, 0.35)', bredde: 5, strek: undefined },
 }
 
-/** Lagrede teiger har heltrukket strek, forhåndsvisningen stiplet, fremhevede tykk. */
+/** Teigene til prosjektets eiendommer har heltrukket strek, forhåndsvisningen stiplet, fremhevede tykk. */
 export function lagTeiglag(type: keyof typeof teigstiler) {
   const { farge, fyll, bredde, strek } = teigstiler[type]
   return new VectorLayer({

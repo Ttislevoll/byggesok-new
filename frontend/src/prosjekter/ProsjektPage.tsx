@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { Fragment, useCallback, type ReactNode } from 'react'
+import { Fragment, useCallback, useState, type ReactNode } from 'react'
 import { useNavigate, useParams } from 'react-router'
 import { Tiltaksdeler } from '@/drawing/Tiltaksdeler'
 import { ProsjektEiendommer } from '@/eiendom/ProsjektEiendommer'
@@ -14,12 +14,13 @@ import { useStartExtent } from './useStartExtent'
 function DrawingAndLayers({ prosjektId, children }: { prosjektId: string; children: ReactNode }) {
   const { synlige, visLag, feil } = useLayerVisibility()
   const visTiltaksdeler = useCallback(() => visLag('tiltaksdeler', true), [visLag])
+  const [arbeider, setArbeider] = useState(false)
   return (
     <>
-      <Tiltaksdeler prosjektId={prosjektId} onVisLaget={visTiltaksdeler} />
+      <Tiltaksdeler prosjektId={prosjektId} onVisLaget={visTiltaksdeler} onArbeid={setArbeider} />
       {/* Mellom tegningen og kartlagene, som står nederst */}
       {children}
-      <LayerSection synlige={synlige} onVis={visLag} feil={feil} />
+      <LayerSection synlige={synlige} onVis={visLag} feil={feil} tiltaksdelerLåst={arbeider} />
     </>
   )
 }
