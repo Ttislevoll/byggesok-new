@@ -31,7 +31,6 @@ public class ByggesokDbContext(DbContextOptions<ByggesokDbContext> options) : Db
         tiltaksdel.Property(t => t.OppgittLengde).HasPrecision(11, 2);
         tiltaksdel.Property(t => t.OppgittHøyde).HasPrecision(11, 2);
         tiltaksdel.Property(t => t.OppgittGrunnflate).HasPrecision(11, 2);
-        tiltaksdel.Property(t => t.Murtype).HasMaxLength(200);
         tiltaksdel.Property(t => t.Materiale).HasMaxLength(200);
         tiltaksdel.HasOne<Prosjekt>().WithMany().HasForeignKey(t => t.ProsjektId);
     }

@@ -61,8 +61,9 @@ public class TiltaksdelTests(TestApp app) : IClassFixture<TestApp>
 
     [Theory]
     [InlineData("", "mur")]
-    [InlineData("Mur 1", "garasje")]
-    public async Task Navn_kreves_og_mur_er_eneste_tiltakstype(string navn, string tiltakstype)
+    [InlineData("Mur 1", "naust")]
+    [InlineData("Mur 1", "")]
+    public async Task Navn_og_en_kjent_tiltakstype_kreves(string navn, string tiltakstype)
     {
         var klient = app.CreateClient();
         var url = await NyttProsjekt(klient);
@@ -108,8 +109,54 @@ public class TiltaksdelTests(TestApp app) : IClassFixture<TestApp>
             Tall(lagret.GetProperty("koordinater")));
     }
 
+    [Theory]
+    [InlineData("mur")]
+    [InlineData("garasje")]
+    [InlineData("tilbygg")]
+    [InlineData("pergola")]
+    [InlineData("balkong")]
+    public async Task Tiltakstypen_kan_velges_og_byttes(string tiltakstype)
+    {
+        var klient = app.CreateClient();
+        var url = await NyttProsjekt(klient);
+        var svar = await Lagre(klient, url, Linje, tiltakstype: tiltakstype);
+        Assert.Equal(HttpStatusCode.Created, svar.StatusCode);
+        var id = await Id(svar);
+        async Task<string?> Lagret() => (await klient.GetFromJsonAsync<JsonElement>(url))[0].GetProperty("tiltakstype").GetString();
+        Task<HttpResponseMessage> Endre(object skjema) => klient.PutAsJsonAsync($"{url}/{id}", skjema);
+
+        Assert.Equal(HttpStatusCode.OK, (await Endre(new { navn = "Mur 1", tiltakstype = "garasje" })).StatusCode);
+        Assert.Equal("garasje", await Lagret());
+
+        // Utelates typen, står den
+        await Endre(new { navn = "Mur 1" });
+        Assert.Equal(HttpStatusCode.BadRequest, (await Endre(new { navn = "Mur 1", tiltakstype = "naust" })).StatusCode);
+        Assert.Equal("garasje", await Lagret());
+    }
+
+    [Theory]
+    [InlineData(Punkt, null, null)]
+    [InlineData(Linje, 12.0, null)]
+    [InlineData(Flate, null, 4.0)]
+    public async Task Bare_målene_som_gjelder_geometritypen_lagres(string geometri, double? lengde, double? grunnflate)
+    {
+        var klient = app.CreateClient();
+        var url = await NyttProsjekt(klient);
+        var id = await Id(await Lagre(klient, url, geometri));
+
+        await klient.PutAsJsonAsync(
+            $"{url}/{id}", new { navn = "Mur 1", oppgittLengde = 12, oppgittGrunnflate = 4, oppgittHøyde = 2 });
+
+        var del = (await klient.GetFromJsonAsync<JsonElement>(url))[0];
+        double? Verdi(string felt) =>
+            del.GetProperty(felt).ValueKind == JsonValueKind.Null ? null : del.GetProperty(felt).GetDouble();
+        Assert.Equal(lengde, Verdi("oppgittLengde"));
+        Assert.Equal(grunnflate, Verdi("oppgittGrunnflate"));
+        Assert.Equal(2.0, Verdi("oppgittHøyde"));
+    }
+
     [Fact]
-    public async Task Oppgitte_mål_murfelter_og_merknad_lagres_og_kan_tømmes_igjen()
+    public async Task Oppgitte_mål_materiale_og_merknad_lagres_og_kan_tømmes_igjen()
     {
         var klient = app.CreateClient();
         var url = await NyttProsjekt(klient);
@@ -119,9 +166,7 @@ public class TiltaksdelTests(TestApp app) : IClassFixture<TestApp>
             navn = "Mur 1",
             oppgittLengde = 12.35m,
             oppgittHøyde = 1.5m,
-            oppgittGrunnflate = 4m,
-            murtype = " Tørrmur ",
-            materiale = "Granitt",
+            materiale = " Granitt ",
             merknad = "Sjekk avstand til vei",
         };
 
@@ -131,8 +176,6 @@ public class TiltaksdelTests(TestApp app) : IClassFixture<TestApp>
         var del = (await etterOmstart.CreateClient().GetFromJsonAsync<JsonElement>(url))[0];
         Assert.Equal(12.35m, del.GetProperty("oppgittLengde").GetDecimal());
         Assert.Equal(1.5m, del.GetProperty("oppgittHøyde").GetDecimal());
-        Assert.Equal(4m, del.GetProperty("oppgittGrunnflate").GetDecimal());
-        Assert.Equal("Tørrmur", del.GetProperty("murtype").GetString());
         Assert.Equal("Granitt", del.GetProperty("materiale").GetString());
         Assert.Equal("Sjekk avstand til vei", del.GetProperty("merknad").GetString());
 

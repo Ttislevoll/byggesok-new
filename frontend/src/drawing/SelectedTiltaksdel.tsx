@@ -3,7 +3,7 @@ import { Button } from '@/components/ui/button'
 import { forklaring } from '@/lib/request'
 import { geometrinavn, tiltakstyper, type Redigering, type Tiltaksdel } from './api'
 import { FieldInput } from './FieldInput'
-import { hovedfelter, oppgittfelter, type Felt, type Felttekster } from './fields'
+import { hovedfelter, oppgittfelterFor, type Felt, type Felttekster } from './fields'
 import { ComputedMeasures, GeometryDetails } from './Measures'
 
 type Props = {
@@ -82,7 +82,7 @@ export function SelectedTiltaksdel(props: Props) {
       >
         {felter(hovedfelter)}
         <h3 className="mt-2 font-semibold">Oppgitt av deg</h3>
-        {felter(oppgittfelter)}
+        {felter(oppgittfelterFor(tiltaksdel.geometri.type))}
         {endring.isError && (
           <p role="alert" className="text-destructive">
             Endringen ble ikke lagret{forklaring(endring.error) && `. ${forklaring(endring.error)}`}

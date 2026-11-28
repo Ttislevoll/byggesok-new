@@ -13,7 +13,7 @@ export type Redigering = 'punkter' | 'flytt'
 
 export const geometrinavn: Record<Geometritype, string> = { punkt: 'Punkt', linje: 'Linje', flate: 'Flate' }
 
-export const tiltakstyper = { mur: 'Mur' }
+export const tiltakstyper = { mur: 'Mur', garasje: 'Garasje', tilbygg: 'Tilbygg', pergola: 'Pergola', balkong: 'Balkong' }
 export type Tiltakstype = keyof typeof tiltakstyper
 
 /** Det brukeren selv har oppgitt. Aldri beregnet fra tegningen. */
@@ -21,18 +21,16 @@ export type OppgitteFelter = {
   oppgittLengde: number | null
   oppgittHøyde: number | null
   oppgittGrunnflate: number | null
-  murtype: string | null
   materiale: string | null
   /** Internt notat som aldri går ut av appen */
   merknad: string | null
 }
 
-export type TiltaksdelSkjema = { navn: string; beskrivelse: string | null } & OppgitteFelter
+export type TiltaksdelSkjema = { navn: string; tiltakstype: Tiltakstype; beskrivelse: string | null } & OppgitteFelter
 export type NyTiltaksdel = { navn: string; beskrivelse: string | null; tiltakstype: Tiltakstype; geometri: Geometri } &
   Partial<OppgitteFelter>
 /** `opprettet` bestemmer plassen i listen */
 export type Tiltaksdel = TiltaksdelSkjema & {
-  tiltakstype: Tiltakstype
   geometri: Geometri
   id: string
   opprettet: string

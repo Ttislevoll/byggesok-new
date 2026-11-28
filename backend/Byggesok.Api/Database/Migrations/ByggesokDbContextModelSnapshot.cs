@@ -166,10 +166,6 @@ namespace Byggesok.Api.Database.Migrations
                     b.Property<string>("Merknad")
                         .HasColumnType("text");
 
-                    b.Property<string>("Murtype")
-                        .HasMaxLength(200)
-                        .HasColumnType("character varying(200)");
-
                     b.Property<string>("Navn")
                         .IsRequired()
                         .HasMaxLength(200)

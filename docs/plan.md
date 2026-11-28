@@ -4,12 +4,12 @@ Kravene står i [desc.md](../desc.md), begrepene i [GLOSSARY.md](../GLOSSARY.md)
 
 ## Milepæl 1
 
-En fungerende webapp med kart, eiendomssøk, tegneverktøy, beregning og prosjektlagring for mur i hele Norge. Askøy (4627) er første kommune med plandokumenter.
+En fungerende webapp med kart, eiendomssøk, tegneverktøy, beregning og prosjektlagring i hele Norge, med mur som første tiltakstype for analyse og rapport. Askøy (4627) er første kommune med plandokumenter.
 
 ### Avgrensning
 
 - Én bruker, lokalt, uten innlogging. Prosjektet får et eierfelt, så innlogging kan komme senere.
-- Mur er eneste tiltakstype. Tegneverktøy og datamodell er generelle.
+- Tiltakstypene mur, garasje, tilbygg, pergola og balkong kan velges, tegnes og lagres. Bare analyse og rapport er begrenset til mur. Tegneverktøy og datamodell er generelle.
 - Kart, søk og prosjekter dekker hele landet. Bare opplastingen av plandokumenter (PDF) begynner med Askøy alene.
 - Et prosjekt hører til én kommune, bestemt av den første eiendommen. Frem til da har det ingen.
 - «Analyser tiltak» viser at analyse ikke er tilgjengelig, og at ingenting er kontrollert.
@@ -46,13 +46,12 @@ frontend/src/
 | Prosjekt | navn, beskrivelse, kommunenummer, kommunenavn, eier, opprettet, endret |
 | ProsjektEiendom | kommunenummer, gnr, bnr, festenr, adresser, kilde (søk, kart, forslag) |
 | Teigkopi | geometri (25832), hentedato, kilde, nøyaktighetsopplysninger fra kilden |
-| Tiltaksdel | tiltakstype, navn, beskrivelse, geometri (punkt, linje, polygon i 25832), merknad |
-| Murdetaljer | murtype, materiale, oppgitt lengde, areal og høyde |
+| Tiltaksdel | tiltakstype, navn, beskrivelse, geometri (punkt, linje, polygon i 25832), oppgitt lengde, grunnflate og høyde, materiale, merknad |
 
 - Kommunenummer ligger også på hver ProsjektEiendom, så kommunekryssende prosjekter kan støttes senere.
 - Beregnet lengde og areal utledes av geometrien og kopieres aldri inn i oppgitte mål.
-- Tomme oppgitte mål kan lagres, men markeres «Mangler». En mur tegnet som linje har ikke beregnet areal.
-- Felter for en tiltakstype holdes adskilt fra Tiltaksdel, så nye typer ikke endrer kjernen.
+- Tomme oppgitte mål kan lagres, men markeres «Mangler». En linje har ikke beregnet areal.
+- Feltene på Tiltaksdel gjelder alle tiltakstyper. Felter som bare gjelder én type, holdes adskilt fra den, så nye typer ikke endrer kjernen.
 - Hvilke eiendommer en tiltaksdel berører, beregnes fra geometrien og teigkopiene.
 
 ### Skjermbilde
@@ -97,6 +96,7 @@ Hvert trinn avsluttes med noe du kan prøve, og testene skal være grønne.
 | 6 | **Tegning**: punkt, linje, polygon, navn, tiltakstype mur, lagring fra dialog, med varsel når en tegning ikke er lagret | Tegningen åpnes igjen med identiske koordinater (testet) |
 | 7 | **Redigering**: endre punkter, flytte, slette, angre og gjør om | Angre virker for alle endringer siden prosjektet ble åpnet |
 | 8 | **Mål og egenskaper**: beregnet lengde og areal, oppgitte mål, murfelter, geometrivisning, måleverktøy | Beregnede og oppgitte verdier kan ikke forveksles |
+| 8b | **Tiltakstyper og generelle felter**: fem tiltakstyper, typen kan byttes, felter etter geometritype | Alle typene kan velges og byttes, og «Oppgitt av deg» gir mening for punkt, linje og flate |
 | 9 | **Forslag fra tegning**: berørte eiendommer, bekreft for å legge til, varsel når noe ligger utenfor prosjektets eiendommer | En kabel over flere eiendommer foreslår alle |
 | 10 | **Kartlag**: av og på for teiger, tiltaksdeler, reguleringsplan og kommuneplan | Planlagene vises riktig plassert på Askøy |
 | 11 | **Avslutning**: «Analyser tiltak», feilmeldinger når kilder er nede, gjennomgang | Hele flyten er prøvd på en ekte eiendom |
@@ -190,6 +190,35 @@ Hvert trinn avsluttes med noe du kan prøve, og testene skal være grønne.
 | 8.5 | **Oppgitte mål, murfelter og merknad** | Ingen | Feltene lagres, overlever omlasting, kan angres og merkes «Mangler», adskilt fra de beregnede. |
 | 8.6 | **Vern av ulagrede felter** | 8.5 | «Ikke lagret» vises, og du får «Forkast endringene?» før du bytter tiltaksdel eller forlater siden. |
 
+### Avklaringer for trinn 8b
+
+Erstatter det trinn 8 sier om oppgitte felter, murfelter og «Mangler».
+
+- Tiltakstypene er mur, garasje, tilbygg, pergola og balkong, uten «Annet». Mur er forhåndsvalgt for en ny tegning.
+- Typen kan byttes i høyre kolonne. Den lagres med samme «Lagre» som resten og kan angres.
+- Alle typer kan tegnes som punkt, linje eller flate. Sperrer kan komme senere.
+- Navneforslaget er alltid «Mur n», og navnet endres ikke når typen byttes.
+- «Oppgitt av deg» styres bare av geometritypen:
+
+| Felt | Punkt | Linje | Flate |
+|---|---|---|---|
+| Lengde | | ja | |
+| Grunnflate | | | ja |
+| Største høyde | ja | ja | ja |
+| Materiale | ja | ja | ja |
+| Merknad | ja | ja | ja |
+
+- Et felt som ikke vises for geometritypen, lagres ikke.
+- Alle synlige felter unntatt merknad merkes «Mangler» når de er tomme.
+- Murtype fjernes, og lagrede verdier slettes.
+
+### Oppgaver for trinn 8b
+
+| # | Oppgave | Blokkert av | Ferdig når |
+|---|---|---|---|
+| 8b.1 | **Tiltakstyper** | Ingen | De fem typene kan velges for en ny tegning og byttes senere, med lagring og angre. |
+| 8b.2 | **Felter etter geometritype** | Ingen | Bare feltene i tabellen vises og lagres, og murtype er borte. |
+
 ### Risikoer
 
 - **Eiendomsgrenser:** Matrikkelgrenser har varierende nøyaktighet. Appen må ikke fremstille dem som juridisk dokumenterte.
@@ -205,7 +234,7 @@ Rekkefølgen er et forslag og planlegges på nytt før hver milepæl.
 | 3 | **Plandokumenter**: opplasting av PDF per plan, Qdrant, søk med sitat og sidetall |
 | 4 | **AI-assistent**: oppfølgingsspørsmål og oppdaterte vurderinger |
 | 5 | **Arbeidsliste og rapport** |
-| 6 | **Flere tiltakstyper og kommuner** |
+| 6 | **Typespesifikke felter og flere kommuner** |
 
 Alle funn skal merkes som **verifisert faktum**, **automatisk regelkontroll**, **AI-vurdering** eller **ikke kontrollert**, med kilde og hentedato.
 

@@ -15,7 +15,6 @@ public class Tiltaksdel
     public decimal? OppgittLengde { get; set; }
     public decimal? OppgittHøyde { get; set; }
     public decimal? OppgittGrunnflate { get; set; }
-    public string? Murtype { get; set; }
     public string? Materiale { get; set; }
 
     /// <summary>Internt notat som aldri går ut av appen.</summary>

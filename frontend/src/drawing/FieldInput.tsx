@@ -2,6 +2,7 @@ import { useId } from 'react'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { tallmønster, type hovedfelter } from './fields'
+import { TiltakstypeSelect } from './TiltakstypeSelect'
 
 type Props = (typeof hovedfelter)[number] & {
   tekst: string
@@ -30,7 +31,9 @@ export function FieldInput({ felt, navn, art, ventet, tekst, ulagret, onSkriv }:
           </span>
         )}
       </div>
-      {art === 'lang' ? (
+      {art === 'tiltakstype' ? (
+        <TiltakstypeSelect {...felles} />
+      ) : art === 'lang' ? (
         <Textarea {...felles} />
       ) : art === 'tall' ? (
         <Input {...felles} inputMode="decimal" pattern={tallmønster} title="Et tall større enn null, med maks to desimaler" />

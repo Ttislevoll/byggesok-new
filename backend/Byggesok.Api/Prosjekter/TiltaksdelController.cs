@@ -2,6 +2,7 @@ using System.ComponentModel.DataAnnotations;
 using Byggesok.Api.Database;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using NetTopologySuite.Geometries;
 
 namespace Byggesok.Api.Prosjekter;
 
@@ -13,7 +14,6 @@ public record TiltaksdelFelter
     [PositiveMeasure] public decimal? OppgittLengde { get; init; }
     [PositiveMeasure] public decimal? OppgittHøyde { get; init; }
     [PositiveMeasure] public decimal? OppgittGrunnflate { get; init; }
-    [MaxLength(200)] public string? Murtype { get; init; }
     [MaxLength(200)] public string? Materiale { get; init; }
     public string? Merknad { get; init; }
 
@@ -21,10 +21,10 @@ public record TiltaksdelFelter
     {
         del.Navn = Navn.Trim();
         del.Beskrivelse = FreeText.Rens(Beskrivelse);
-        del.OppgittLengde = OppgittLengde;
+        // Et mål som ikke gjelder geometritypen, lagres ikke
+        del.OppgittLengde = del.Geometri is LineString ? OppgittLengde : null;
         del.OppgittHøyde = OppgittHøyde;
-        del.OppgittGrunnflate = OppgittGrunnflate;
-        del.Murtype = FreeText.Rens(Murtype);
+        del.OppgittGrunnflate = del.Geometri is Polygon ? OppgittGrunnflate : null;
         del.Materiale = FreeText.Rens(Materiale);
         del.Merknad = FreeText.Rens(Merknad);
     }
@@ -32,13 +32,16 @@ public record TiltaksdelFelter
 
 public record TiltaksdelSkjema : TiltaksdelFelter
 {
+    /// <summary>Uten den står tiltakstypen uendret.</summary>
+    [Tiltakstype] public string? Tiltakstype { get; init; }
+
     /// <summary>Uten den står geometrien uendret.</summary>
     public TiltaksdelGeometry? Geometri { get; init; }
 }
 
 public record NyTiltaksdel : TiltaksdelFelter
 {
-    [Required, AllowedValues("mur")] public string Tiltakstype { get; init; } = "";
+    [Required, Tiltakstype] public string Tiltakstype { get; init; } = "";
     [Required] public TiltaksdelGeometry? Geometri { get; init; }
 
     /// <summary>Settes bare når en slettet tiltaksdel gjenopprettes, sammen med <see cref="Opprettet"/>.</summary>
@@ -51,12 +54,12 @@ public record NyTiltaksdel : TiltaksdelFelter
 public record TiltaksdelSvar(
     Guid Id, string Tiltakstype, string Navn, string? Beskrivelse,
     decimal? OppgittLengde, decimal? OppgittHøyde, decimal? OppgittGrunnflate,
-    string? Murtype, string? Materiale, string? Merknad,
+    string? Materiale, string? Merknad,
     TiltaksdelGeometry Geometri, DateTimeOffset Opprettet)
 {
     public static TiltaksdelSvar Fra(Tiltaksdel t) =>
         new(t.Id, t.Tiltakstype, t.Navn, t.Beskrivelse, t.OppgittLengde, t.OppgittHøyde, t.OppgittGrunnflate,
-            t.Murtype, t.Materiale, t.Merknad, TiltaksdelGeometry.Fra(t.Geometri), t.Opprettet);
+            t.Materiale, t.Merknad, TiltaksdelGeometry.Fra(t.Geometri), t.Opprettet);
 }
 
 [ApiController]
@@ -119,6 +122,7 @@ public class TiltaksdelController(ByggesokDbContext db) : ControllerBase
         }
 
         var nå = DateTimeOffset.UtcNow;
+        del.Tiltakstype = skjema.Tiltakstype ?? del.Tiltakstype;
         skjema.SettPå(del);
         del.Endret = nå;
         prosjekt.Endret = nå;

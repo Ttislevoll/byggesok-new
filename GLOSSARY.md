@@ -23,7 +23,7 @@ En teig slik kilden viste den da den ble hentet, lagret i prosjektet. Ikke jurid
 _Avoid_: Objekt, figur, element, tiltak (om en enkelt strek)
 
 **Tiltakstype**:
-Hva slags ting en tiltaksdel er, for eksempel mur.
+Hva slags ting en tiltaksdel er: mur, garasje, tilbygg, pergola eller balkong. Sier ingenting om hvordan den er tegnet; alle typer kan være punkt, linje eller flate.
 
 **Beskrivelse**:
 Brukerens tekst om hva en tiltaksdel er planlagt å bli. Kan senere inngå i søknad og nabovarsel.

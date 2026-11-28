@@ -54,7 +54,7 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-const tomt = { oppgittLengde: null, oppgittHøyde: null, oppgittGrunnflate: null, murtype: null, materiale: null, merknad: null }
+const tomt = { oppgittLengde: null, oppgittHøyde: null, oppgittGrunnflate: null, materiale: null, merknad: null }
 const lagret: Tiltaksdel = { ...tomt, id: 't1', opprettet: '2026-11-27T12:00:00Z', tiltakstype: 'mur', navn: 'Mur 1', beskrivelse: null, geometri: linje }
 
 function vis({ deler = [] as Tiltaksdel[], lagringSvikter = false, ventPåLagring = null as Promise<void> | null } = {}) {
@@ -536,12 +536,61 @@ async function velgMur(deler = [lagret]) {
   return oppsett
 }
 
-test('tomme oppgitte felter merkes «Mangler», unntatt grunnflate', async () => {
-  await velgMur()
+const flate: Geometri = { type: 'flate', koordinater: [[[0, 0], [10, 0], [10, 10], [0, 0]]] }
+const punkt: Geometri = { type: 'punkt', koordinater: [1, 2] }
+/** Navnene på feltene under «Oppgitt av deg», i rekkefølge */
+const oppgittfelt = () => {
+  const etter = within(høyre()).getByRole('heading', { name: 'Oppgitt av deg' })
+  return [...høyre().querySelectorAll('label')]
+    .filter((l) => etter.compareDocumentPosition(l) & Node.DOCUMENT_POSITION_FOLLOWING)
+    .map((l) => l.textContent)
+}
 
-  for (const navn of ['Lengde (m)', 'Største høyde (m)', 'Murtype', 'Materiale']) expect(merker(navn)).toBe('Mangler')
-  expect(merker('Grunnflate (m²)')).toBe('')
-  expect(merker('Merknad')).toBe('')
+test.each([
+  ['punkt', punkt, ['Største høyde (m)', 'Materiale', 'Merknad']],
+  ['linje', linje, ['Lengde (m)', 'Største høyde (m)', 'Materiale', 'Merknad']],
+  ['flate', flate, ['Grunnflate (m²)', 'Største høyde (m)', 'Materiale', 'Merknad']],
+])('%s har sine oppgitte felter, og alle unntatt merknad merkes «Mangler»', async (_, geometri, navn) => {
+  await velgMur([{ ...lagret, geometri }])
+
+  expect(oppgittfelt()).toEqual(navn)
+  for (const n of navn) expect(merker(n)).toBe(n === 'Merknad' ? '' : 'Mangler')
+})
+
+test('tiltakstypen byttes med samme «Lagre», navnet står, og byttet kan angres', async () => {
+  const { kall } = await velgMur()
+  expect(within(felt('Tiltakstype')).getAllByRole('option').map((o) => o.textContent)).toEqual([
+    'Mur',
+    'Garasje',
+    'Tilbygg',
+    'Pergola',
+    'Balkong',
+  ])
+
+  skriv('Tiltakstype', 'garasje')
+  expect(merker('Tiltakstype')).toBe('Ikke lagret')
+  lagre()
+
+  await waitFor(() => expect(screen.getByRole('button', { name: /^Mur 1/ }).textContent).toContain('Garasje · Linje'))
+  expect(puter(kall)[0]).toMatchObject({ innhold: { tiltakstype: 'garasje', navn: 'Mur 1' } })
+
+  await angreKlar()
+  trykk('Angre')
+  await waitFor(() => expect(felt('Tiltakstype').value).toBe('mur'))
+})
+
+test('en ny tegning er en mur til man velger noe annet, og navneforslaget står', async () => {
+  const { kall } = vis()
+  const ny = await tegnLinje()
+  const type = within(ny).getByLabelText<HTMLSelectElement>('Tiltakstype')
+  expect(type.value).toBe('mur')
+
+  fireEvent.change(type, { target: { value: 'pergola' } })
+  expect(within(ny).getByLabelText<HTMLInputElement>('Navn').value).toBe('Mur 1')
+  trykk('Lagre')
+
+  await rad()
+  expect(kall.find((k) => k.metode === 'POST')!.innhold).toMatchObject({ tiltakstype: 'pergola', navn: 'Mur 1' })
 })
 
 test('oppgitte tall godtar komma og punktum, lagres samlet og vises med komma', async () => {
@@ -558,7 +607,7 @@ test('oppgitte tall godtar komma og punktum, lagres samlet og vises med komma', 
   expect(merker('Materiale')).toBe('')
   expect(puter(kall)).toHaveLength(1)
   expect(puter(kall)[0]).toMatchObject({
-    innhold: { oppgittLengde: 12.5, oppgittHøyde: 1.25, oppgittGrunnflate: null, materiale: 'Granitt', merknad: 'Ring naboen' },
+    innhold: { oppgittLengde: 12.5, oppgittHøyde: 1.25, materiale: 'Granitt', merknad: 'Ring naboen' },
   })
 
   await angreKlar()
@@ -580,16 +629,16 @@ test.each(['0', '0,00', '-1', '1,005', '1 000', 'tolv'])('«%s» lagres ikke som
 test('ulagrede felter merkes «Ikke lagret» til de lagres eller settes tilbake', async () => {
   await velgMur()
   skriv('Navn', 'Nordmuren')
-  skriv('Murtype', 'Tørrmur')
+  skriv('Lengde (m)', '3')
   expect(merker('Navn')).toBe('Ikke lagret')
-  expect(merker('Murtype')).toBe('Ikke lagret')
+  expect(merker('Lengde (m)')).toBe('Ikke lagret')
   expect(merker('Materiale')).toBe('Mangler')
 
   skriv('Navn', 'Mur 1')
   expect(merker('Navn')).toBe('')
 
   lagre()
-  await waitFor(() => expect(merker('Murtype')).toBe(''))
+  await waitFor(() => expect(merker('Lengde (m)')).toBe(''))
 })
 
 test('en geometriendring og angre beholder det man har skrevet', async () => {

@@ -4,7 +4,8 @@ import { Input } from '@/components/ui/input'
 import { Modal } from '@/components/ui/modal'
 import { Textarea } from '@/components/ui/textarea'
 import { forklaring } from '@/lib/request'
-import { tiltakstyper, type NyTiltaksdel, type Tiltakstype } from './api'
+import type { NyTiltaksdel, Tiltakstype } from './api'
+import { TiltakstypeSelect } from './TiltakstypeSelect'
 
 type Props = {
   foreslått: string
@@ -33,18 +34,7 @@ export function TiltaksdelDialog({ foreslått, lagrer, feil, onLagre, onForkast 
         <label htmlFor={`${id}navn`}>Navn</label>
         <Input id={`${id}navn`} required pattern=".*\S.*" maxLength={200} value={navn} onChange={(e) => setNavn(e.target.value)} />
         <label htmlFor={`${id}type`}>Tiltakstype</label>
-        <select
-          id={`${id}type`}
-          className="h-8 rounded-lg border border-input bg-background px-2"
-          value={tiltakstype}
-          onChange={(e) => setTiltakstype(e.target.value as Tiltakstype)}
-        >
-          {Object.entries(tiltakstyper).map(([verdi, tekst]) => (
-            <option key={verdi} value={verdi}>
-              {tekst}
-            </option>
-          ))}
-        </select>
+        <TiltakstypeSelect id={`${id}type`} value={tiltakstype} onChange={(e) => setTiltakstype(e.target.value as Tiltakstype)} />
         <label htmlFor={`${id}beskrivelse`}>Beskrivelse</label>
         <Textarea id={`${id}beskrivelse`} value={beskrivelse} onChange={(e) => setBeskrivelse(e.target.value)} />
         {feil && (
