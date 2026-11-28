@@ -4,6 +4,7 @@ import type { Måletype } from '@/drawing/measure'
 import type { Teig } from '@/eiendom/api'
 import type { Planslag } from '@/plans/kinds'
 import type { MapTiltaksdel } from './drawingSetup'
+import type { Kartutsnitt } from './mapSetup'
 
 /** Teigene til én eiendom som er lagt til */
 export type MapEiendom = { id: string; teiger: Teig[] }
@@ -17,6 +18,8 @@ export type MapContent = {
   synlige: Synlighet
   /** Kartet melder fra når et planlag uteblir, og når det kommer igjen */
   onPlanfeil: (plan: Planslag, feilet: boolean) => void
+  /** Kartet melder fra om hva det viser, med en gang og når det har flyttet seg */
+  onKartutsnitt: (utsnitt: Kartutsnitt) => void
   lagrede: MapEiendom[]
   /** Teiger til et søketreff eller et klikk, ikke nødvendigvis lagt til */
   forhåndsvisning: Teig[]
@@ -61,6 +64,7 @@ export const ingenting: MapContent = {
   // Utgangsstillingen for kartlagene
   synlige: { kommuneplan: false, reguleringsplan: false, eiendomsgrenser: true, eiendommer: true, tiltaksdeler: true },
   onPlanfeil: () => {},
+  onKartutsnitt: () => {},
   lagrede: [],
   forhåndsvisning: [],
   utsnitt: null,

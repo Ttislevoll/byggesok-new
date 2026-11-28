@@ -1,5 +1,5 @@
 import { expect, test, vi } from 'vitest'
-import { kanVelges, lagBakgrunnskart, lagKartvisning, lagPlanlag, norge, tegnforklaring, teigFeatures, utstrekning } from './mapSetup'
+import { kanVelges, lagBakgrunnskart, lagKartvisning, lagPlanlag, norge, tegnforklaringer, teigFeatures, utstrekning } from './mapSetup'
 
 // Forventede verdier er regnet ut for hånd fra Kartverkets WMTSCapabilities for utm32n:
 // øvre venstre hjørne (-2000000, 9045984), og flisbredde 1354 m på nivå 12.
@@ -79,17 +79,32 @@ test.each(['reguleringsplan', 'kommuneplan'] as const)('%s er av fra start, har 
   expect(lag.getSource()!.getAttributions()!({} as never)).toEqual(['Kilde: Direktoratet for byggkvalitet og kommunene'])
 })
 
-// GetLegendGraphic tar bare ett lag. Gruppelaget gir hele tegnforklaringen.
+// GetLegendGraphic tar bare ett lag, så hver del av planlaget hentes for seg. Øverste lag i kartet står først.
 test.each([
-  ['reguleringsplan', 'reguleringsplaner', 'vertikalniva_2'],
-  ['kommuneplan', 'kommuneplaner', 'kommuneplan'],
-] as const)('tegnforklaringen for %s hentes fra samme tjeneste', (plan, tjeneste, lag) => {
-  const url = new URL(tegnforklaring(plan))
+  ['reguleringsplan', 'reguleringsplaner', [['Bebyggelsesplan', 'bebyggelsesplan_vn2'], ['Reguleringsplan', 'vertikalniva_2']]],
+  ['kommuneplan', 'kommuneplaner', [['Kommunedelplan', 'kommunedelplan'], ['Kommuneplan', 'kommuneplan']]],
+] as const)('tegnforklaringen for %s gjelder kartutsnittet og hentes fra samme tjeneste', (plan, tjeneste, deler) => {
+  const utsnitt = { område: [290500, 6703500, 291500, 6704500], bredde: 800, høyde: 600 }
 
-  expect(url.origin + url.pathname).toBe(`https://nap.ft.dibk.no/services/wms/${tjeneste}`)
-  expect(url.searchParams.get('REQUEST')).toBe('GetLegendGraphic')
-  expect(url.searchParams.get('FORMAT')).toBe('image/png')
-  expect(url.searchParams.get('LAYER')).toBe(lag)
+  const svaret = tegnforklaringer(plan, utsnitt)
+
+  expect(svaret.map((del) => [del.navn, new URL(del.url).searchParams.get('LAYER')])).toEqual(deler)
+  for (const del of svaret) {
+    const url = new URL(del.url)
+    expect(url.origin + url.pathname).toBe(`https://nap.ft.dibk.no/services/wms/${tjeneste}`)
+    expect(Object.fromEntries(url.searchParams)).toMatchObject({
+      REQUEST: 'GetLegendGraphic',
+      FORMAT: 'image/png',
+      CRS: 'EPSG:25832',
+      SRS: 'EPSG:25832',
+      BBOX: '290500,6703500,291500,6704500',
+      SRCWIDTH: '800',
+      SRCHEIGHT: '600',
+      LEGEND_OPTIONS: 'hideEmptyRules:true',
+    })
+    // WIDTH og HEIGHT styrer størrelsen på symbolene i en tegnforklaring, ikke utsnittet
+    expect(url.searchParams.has('WIDTH')).toBe(false)
+  }
 })
 
 /** Svaret fra tjenesten: et bilde eller en feil. WMS-feil kommer som XML, så bildet kan ikke leses. */

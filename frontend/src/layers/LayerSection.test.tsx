@@ -19,6 +19,14 @@ vi.mock('@/map/MapView', async () => {
             .map(([lag]) => lag)
             .join(' ')}
         </p>
+        {[1000, 2000].map((bredde) => (
+          <button
+            key={bredde}
+            onClick={() => kart.onKartutsnitt({ område: [0, 0, bredde, bredde], bredde: 800, høyde: 600 })}
+          >
+            vis {bredde} m
+          </button>
+        ))}
         {(['reguleringsplan', 'kommuneplan'] as const).map((plan) => (
           <Fragment key={plan}>
             <button onClick={() => kart.onPlanfeil(plan, true)}>{plan} feiler</button>
@@ -193,24 +201,111 @@ test('valgene går tilbake til utgangsstillingen når man forlater prosjektet', 
   expect(synlige()).toEqual(alle)
 })
 
-test.each([
-  ['Reguleringsplan', 'reguleringsplan', 'vertikalniva_2'],
-  ['Kommuneplan', 'kommuneplan', 'kommuneplan'],
-])('«%s» kan slås på, og har da tegnforklaring i et eget rullbart vindu', async (navn, lag, legendelag) => {
+/** Bildene i tegnforklaringen, også de som ennå ikke er hentet, som lag og bredde på utsnittet */
+const bilder = () =>
+  Array.from(document.querySelectorAll('img'), (bilde) => {
+    const url = new URL(bilde.src)
+    return `${url.searchParams.get('LAYER')} ${url.searchParams.get('BBOX')!.split(',')[2]}`
+  })
+
+/** Svaret fra tjenesten for ett av bildene. Et utsnitt uten treff gir et bilde på 2 × 1 piksler. */
+function hent(bilde: string, svar: 'treff' | 'tomt' | 'feil') {
+  const img = document.querySelectorAll('img')[bilder().indexOf(bilde)]
+  if (svar === 'feil') return void fireEvent.error(img)
+  Object.defineProperty(img, 'naturalWidth', { configurable: true, value: svar === 'tomt' ? 2 : 573 })
+  Object.defineProperty(img, 'naturalHeight', { configurable: true, value: svar === 'tomt' ? 1 : 824 })
+  fireEvent.load(img)
+}
+
+/** Vinduet med tegnforklaringen, når det vises. Seksjonen er lukket, så `hidden` må være med. */
+const forklaring = (lag = 'kommuneplan') => {
+  const vindu = screen.queryByRole('region', { name: `Tegnforklaring for ${lag}`, hidden: true })
+  return vindu?.hidden ? null : vindu
+}
+/** Det som står i tegnforklaringen: overskrifter og bilder som vises */
+const vist = (lag?: string) =>
+  Array.from(forklaring(lag)?.querySelectorAll('h4, img:not([hidden])') ?? [], (e) =>
+    e instanceof HTMLImageElement ? new URL(e.src).searchParams.get('LAYER') : e.textContent,
+  )
+const ingenTreff = () => screen.queryByText('Ingen tegnforklaring for dette kartutsnittet')
+
+async function slåPåKommuneplan() {
   vis()
   await rad()
-  const forklaring = () => screen.queryByRole('region', { name: `Tegnforklaring for ${lag}`, hidden: true })
-  expect(forklaring()).toBeNull()
+  trykk('vis 1000 m')
+  slå('Kommuneplan')
+}
+
+test.each([
+  ['Reguleringsplan', 'reguleringsplan', 'bebyggelsesplan_vn2', 'vertikalniva_2'],
+  ['Kommuneplan', 'kommuneplan', 'kommunedelplan', 'kommuneplan'],
+])('«%s» kan slås på, og har da tegnforklaring i et eget rullbart vindu', async (navn, lag, øverst, nederst) => {
+  vis()
+  await rad()
+  trykk('vis 1000 m')
+  expect(forklaring(lag)).toBeNull()
 
   slå(navn)
-
   expect(synlige()).toEqual([...alle, lag].sort())
-  expect(forklaring()!.className).toContain('overflow-auto')
-  expect(forklaring()!.querySelector('img')!.src).toContain(`REQUEST=GetLegendGraphic&FORMAT=image/png&LAYER=${legendelag}`)
+  expect(bilder()).toEqual([`${øverst} 1000`, `${nederst} 1000`])
+  hent(`${øverst} 1000`, 'tomt')
+  hent(`${nederst} 1000`, 'treff')
+
+  expect(screen.getByRole('region', { name: `Tegnforklaring for ${lag}`, hidden: true }).className).toContain(
+    'overflow-auto',
+  )
+  // Delen uten treff utelates, og grunnlaget alene trenger ingen overskrift
+  expect(vist(lag)).toEqual([nederst])
 
   slå(navn)
   expect(synlige()).toEqual(alle)
+  expect(forklaring(lag)).toBeNull()
+})
+
+test('har begge delene treff, vises de under hverandre med hver sin overskrift', async () => {
+  await slåPåKommuneplan()
+
+  hent('kommuneplan 1000', 'treff')
+  // Venter til begge er hentet
+  expect(vist()).toEqual([])
+  hent('kommunedelplan 1000', 'treff')
+
+  expect(vist()).toEqual(['Kommunedelplan', 'kommunedelplan', 'Kommuneplan', 'kommuneplan'])
+})
+
+test('har bare den øverste delen treff, sier overskriften hva den er', async () => {
+  await slåPåKommuneplan()
+
+  hent('kommunedelplan 1000', 'treff')
+  hent('kommuneplan 1000', 'tomt')
+
+  expect(vist()).toEqual(['Kommunedelplan', 'kommunedelplan'])
+})
+
+test('uten treff i kartutsnittet står det i stedet for vinduet', async () => {
+  await slåPåKommuneplan()
+  expect(ingenTreff()).toBeNull()
+
+  hent('kommunedelplan 1000', 'tomt')
+  hent('kommuneplan 1000', 'tomt')
+
+  expect(ingenTreff()).toBeTruthy()
   expect(forklaring()).toBeNull()
+})
+
+test('flyttes kartet, står den gamle tegnforklaringen til den nye er hentet', async () => {
+  await slåPåKommuneplan()
+  hent('kommunedelplan 1000', 'tomt')
+  hent('kommuneplan 1000', 'treff')
+
+  trykk('vis 2000 m')
+
+  expect(bilder()).toEqual(['kommunedelplan 1000', 'kommuneplan 1000', 'kommunedelplan 2000', 'kommuneplan 2000'])
+  hent('kommunedelplan 2000', 'treff')
+  expect(vist()).toEqual(['kommuneplan'])
+  hent('kommuneplan 2000', 'treff')
+  expect(vist()).toEqual(['Kommunedelplan', 'kommunedelplan', 'Kommuneplan', 'kommuneplan'])
+  expect(bilder()).toEqual(['kommunedelplan 2000', 'kommuneplan 2000'])
 })
 
 test.each([
@@ -262,23 +357,25 @@ test.each([
   expect(bryter('Tiltaksdeler').disabled).toBe(false)
 })
 
-test('får man ikke tegnforklaringen, sier raden for laget fra, og den hentes på nytt neste gang', async () => {
-  vis()
-  await rad()
-  slå('Kommuneplan')
-  const bilde = () => screen.queryByRole('img', { name: 'Tegnforklaring', hidden: true })
+test('får man ikke tegnforklaringen, sier raden for laget fra, og neste kartbevegelse prøver på nytt', async () => {
+  await slåPåKommuneplan()
+  hent('kommunedelplan 1000', 'tomt')
+  hent('kommuneplan 1000', 'treff')
+  trykk('vis 2000 m')
 
-  fireEvent.error(bilde()!)
+  hent('kommuneplan 2000', 'feil')
 
   expect(screen.getByText('Får ikke hentet kommuneplan').closest('li')).toBe(bryter('Kommuneplan').closest('li'))
-  expect(bilde()).toBeNull()
+  // Den gamle tegnforklaringen gjelder et annet utsnitt, så den vises ikke
+  expect(forklaring()).toBeNull()
   // Også kartbildet kan utebli, og det sies bare én gang
   trykk('kommuneplan feiler')
   expect(screen.getAllByText('Får ikke hentet kommuneplan')).toHaveLength(1)
   trykk('kommuneplan hentet')
 
-  slå('Kommuneplan')
-  slå('Kommuneplan')
-  expect(bilde()).toBeTruthy()
+  trykk('vis 1000 m')
+  hent('kommunedelplan 1000', 'tomt')
+  hent('kommuneplan 1000', 'treff')
   expect(screen.queryByText(/Får ikke hentet/)).toBeNull()
+  expect(vist()).toEqual(['kommuneplan'])
 })

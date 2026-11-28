@@ -12,7 +12,7 @@ import { useStartExtent } from './useStartExtent'
 
 /** Tiltaksdelene og kartlagene deler hva som vises i kartet. */
 function DrawingAndLayers({ prosjektId, children }: { prosjektId: string; children: ReactNode }) {
-  const { synlige, visLag, feil } = useLayerVisibility()
+  const { synlige, visLag, feil, kartutsnitt } = useLayerVisibility()
   const visTiltaksdeler = useCallback(() => visLag('tiltaksdeler', true), [visLag])
   const [arbeider, setArbeider] = useState(false)
   return (
@@ -20,7 +20,13 @@ function DrawingAndLayers({ prosjektId, children }: { prosjektId: string; childr
       <Tiltaksdeler prosjektId={prosjektId} onVisLaget={visTiltaksdeler} onArbeid={setArbeider} />
       {/* Mellom tegningen og kartlagene, som står nederst */}
       {children}
-      <LayerSection synlige={synlige} onVis={visLag} feil={feil} tiltaksdelerLåst={arbeider} />
+      <LayerSection
+        synlige={synlige}
+        onVis={visLag}
+        feil={feil}
+        kartutsnitt={kartutsnitt}
+        tiltaksdelerLåst={arbeider}
+      />
     </>
   )
 }

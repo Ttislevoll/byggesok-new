@@ -265,7 +265,10 @@ Erstatter det trinn 8 sier om oppgitte felter, murfelter og «Mangler».
 
 - Reguleringsplan er vertikalnivå 2 og bebyggelsesplaner. Kommuneplan er kommuneplan og kommunedelplan, med kommunedelplanen øverst. Ingen brytere for underlag.
 - Fast dekkevne på 60 %, uten glidebryter.
-- Hvert planlag har tegnforklaring i et eget rullbart vindu.
+- Hvert planlag har tegnforklaring i et eget rullbart vindu, 192 piksler høyt, med bildet i full størrelse.
+- Tegnforklaringen er DiBKs bilde (`GetLegendGraphic`; tjenesten gir den ikke som data) og viser bare det som finnes i kartutsnittet, på alle zoomnivåer.
+- Kommunedelplan og bebyggelsesplan hentes for seg og står øverst, med overskrift. En del uten treff utelates, og uten treff i noen står «Ingen tegnforklaring for dette kartutsnittet».
+- Tegnforklaringen hentes på nytt når kartet har flyttet seg, og den gamle står til den nye er klar. Svikter hentingen, vises bare feilmeldingen, og neste kartbevegelse prøver på nytt.
 - Bare visning. Et klikk gir ingen planinfo; oppslag i plandata hører til milepæl 2.
 - Svikter kilden, sier raden for laget «Får ikke hentet reguleringsplan» eller «Får ikke hentet kommuneplan».
 - Seksjonen sier fast at tomt kart ikke betyr at det ikke finnes en plan, at andre vertikalnivåer ikke vises, og at planforslag ikke vises, så kommunen bør spørres.

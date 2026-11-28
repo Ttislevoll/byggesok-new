@@ -33,7 +33,7 @@ export function MapView(innhold: MapContent) {
   const { lagrede, forhåndsvisning, utsnitt, startutsnitt, fremhevet, boks, onKlikk, onHover } = innhold
   const { redigering, onRedigert, onFerdig, onAngre, onGjørOm, senterPå } = innhold
   const { tiltaksdeler, valgtTiltaksdel, verktøy, kartmelding, onVerktøy, onPåbegynt, onTegnet, onVelgTiltaksdel } = innhold
-  const { måling, onMål, fremhevedeTeiger, synlige, onPlanfeil } = innhold
+  const { måling, onMål, fremhevedeTeiger, synlige, onPlanfeil, onKartutsnitt } = innhold
   const [målt, setMålt] = useState<Geometri | null>(null)
   const [lag] = useState(lagKartlagene)
   const [velgbart, setVelgbart] = useState(false)
@@ -104,6 +104,20 @@ export function MapView(innhold: MapContent) {
     )
     return () => unByKey(lyttere)
   }, [lag, onPlanfeil])
+
+  // Meldes også med en gang: et nytt prosjekt flytter ikke nødvendigvis kartet
+  useEffect(() => {
+    const kart = kartet.current!
+    const meld = () => {
+      const størrelse = kart.getSize()
+      if (!størrelse?.[0] || !størrelse[1]) return
+      const [bredde, høyde] = størrelse.map(Math.round)
+      onKartutsnitt({ område: kart.getView().calculateExtent(størrelse).map(Math.round), bredde, høyde })
+    }
+    meld()
+    const lytter = kart.on('moveend', meld)
+    return () => unByKey(lytter)
+  }, [onKartutsnitt])
 
   useEffect(() => {
     for (const navn of Object.keys(synlige) as Kartlag[]) lag[navn].setVisible(synlige[navn])

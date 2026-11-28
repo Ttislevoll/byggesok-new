@@ -63,26 +63,44 @@ export function lagEiendomsgrenser() {
 
 const dibk = 'https://nap.ft.dibk.no/services/wms'
 
-// `lag` går nedenfra og opp: bebyggelsesplaner over vertikalnivå 2, kommunedelplan over kommuneplan.
-// Gruppelaget i `tegnforklaring` har den samme tegnforklaringen som hele planlaget.
-const planlag: Record<Planslag, { url: string; lag: string; tegnforklaring: string }> = {
+// `deler` går nedenfra og opp: bebyggelsesplaner over vertikalnivå 2, kommunedelplan over kommuneplan.
+const planlag: Record<Planslag, { url: string; deler: { lag: string; navn: string }[] }> = {
   reguleringsplan: {
     url: `${dibk}/reguleringsplaner`,
-    lag: 'vertikalniva_2,bebyggelsesplan_vn2',
-    tegnforklaring: 'vertikalniva_2',
+    deler: [
+      { lag: 'vertikalniva_2', navn: 'Reguleringsplan' },
+      { lag: 'bebyggelsesplan_vn2', navn: 'Bebyggelsesplan' },
+    ],
   },
-  kommuneplan: { url: `${dibk}/kommuneplaner`, lag: 'kommuneplan,kommunedelplan', tegnforklaring: 'kommuneplan' },
+  kommuneplan: {
+    url: `${dibk}/kommuneplaner`,
+    deler: [
+      { lag: 'kommuneplan', navn: 'Kommuneplan' },
+      { lag: 'kommunedelplan', navn: 'Kommunedelplan' },
+    ],
+  },
 }
 
-/** Adressen til bildet med tegnforklaringen for et planlag */
-export function tegnforklaring(plan: Planslag) {
-  const { url, tegnforklaring } = planlag[plan]
-  return `${url}?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetLegendGraphic&FORMAT=image/png&LAYER=${tegnforklaring}`
+/** Det kartet viser: [vest, sør, øst, nord] i EPSG:25832, og størrelsen i piksler */
+export type Kartutsnitt = { område: number[]; bredde: number; høyde: number }
+
+/**
+ * Bildene med tegnforklaringen for det av et planlag som finnes i kartutsnittet, øverste lag i kartet først.
+ * Et bilde uten treff er bare noen få piksler.
+ */
+export function tegnforklaringer(plan: Planslag, { område, bredde, høyde }: Kartutsnitt) {
+  const { url, deler } = planlag[plan]
+  const utsnitt = `CRS=EPSG:25832&SRS=EPSG:25832&BBOX=${område.join(',')}&SRCWIDTH=${bredde}&SRCHEIGHT=${høyde}`
+  return deler.toReversed().map(({ lag, navn }) => ({
+    navn,
+    url: `${url}?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetLegendGraphic&FORMAT=image/png&LAYER=${lag}&${utsnitt}&LEGEND_OPTIONS=hideEmptyRules:true`,
+  }))
 }
 
 /** Et planlag fra DiBK, av fra start. Egenskapen `feilet` sier om kartbildet uteble. */
 export function lagPlanlag(plan: Planslag) {
-  const { url, lag } = planlag[plan]
+  const { url, deler } = planlag[plan]
+  const lag = deler.map((del) => del.lag).join(',')
   const visning = new ImageLayer<ImageWMS>({ visible: false, opacity: 0.6 })
   const meld = (feilet: boolean) => visning.set('feilet', feilet)
   meld(false)

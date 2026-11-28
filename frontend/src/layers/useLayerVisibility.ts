@@ -1,9 +1,10 @@
 import { useCallback, useMemo, useState } from 'react'
 import { ingenting, useMapContent, type Kartlag } from '@/map/mapContent'
+import type { Kartutsnitt } from '@/map/mapSetup'
 import type { Planslag } from '@/plans/kinds'
 
 /**
- * Hvilke kartlag som vises, og hvilke planlag kartet ikke får hentet.
+ * Hvilke kartlag som vises, hvilke planlag kartet ikke får hentet, og utsnittet tegnforklaringene gjelder.
  * Lagres ikke: neste visning av prosjektet starter fra utgangsstillingen.
  */
 export function useLayerVisibility() {
@@ -15,6 +16,9 @@ export function useLayerVisibility() {
   const onPlanfeil = useCallback((plan: Planslag, feilet: boolean) => {
     setFeil((forrige) => (forrige[plan] === feilet ? forrige : { ...forrige, [plan]: feilet }))
   }, [])
-  useMapContent(useMemo(() => ({ synlige, onPlanfeil }), [synlige, onPlanfeil]))
-  return { synlige, visLag, feil }
+  const [kartutsnitt, setKartutsnitt] = useState<Kartutsnitt | null>(null)
+  useMapContent(
+    useMemo(() => ({ synlige, onPlanfeil, onKartutsnitt: setKartutsnitt }), [synlige, onPlanfeil]),
+  )
+  return { synlige, visLag, feil, kartutsnitt }
 }
