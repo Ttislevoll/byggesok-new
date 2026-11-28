@@ -86,16 +86,18 @@ export type Kartutsnitt = { område: number[]; bredde: number; høyde: number }
 
 /**
  * Bildene med tegnforklaringen for det av et planlag som finnes i kartutsnittet, øverste lag i kartet først.
- * Et bilde uten treff er bare noen få piksler.
  */
 export function tegnforklaringer(plan: Planslag, { område, bredde, høyde }: Kartutsnitt) {
   const { url, deler } = planlag[plan]
-  const utsnitt = `CRS=EPSG:25832&SRS=EPSG:25832&BBOX=${område.join(',')}&SRCWIDTH=${bredde}&SRCHEIGHT=${høyde}`
+  const utsnittsparametre = `CRS=EPSG:25832&SRS=EPSG:25832&BBOX=${område.join(',')}&SRCWIDTH=${bredde}&SRCHEIGHT=${høyde}`
   return deler.toReversed().map(({ lag, navn }) => ({
     navn,
-    url: `${url}?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetLegendGraphic&FORMAT=image/png&LAYER=${lag}&${utsnitt}&LEGEND_OPTIONS=hideEmptyRules:true`,
+    url: `${url}?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetLegendGraphic&FORMAT=image/png&LAYER=${lag}&${utsnittsparametre}&LEGEND_OPTIONS=hideEmptyRules:true`,
   }))
 }
+
+/** Har kartutsnittet ingenting å forklare, svarer tjenesten med et bilde på 2 × 1 piksler. */
+export const utenTreff = (bilde: HTMLImageElement) => bilde.naturalWidth <= 2 && bilde.naturalHeight <= 1
 
 /** Et planlag fra DiBK, av fra start. Egenskapen `feilet` sier om kartbildet uteble. */
 export function lagPlanlag(plan: Planslag) {

@@ -379,3 +379,27 @@ test('får man ikke tegnforklaringen, sier raden for laget fra, og neste kartbev
   expect(screen.queryByText(/Får ikke hentet/)).toBeNull()
   expect(vist()).toEqual(['kommuneplan'])
 })
+
+test('går kartet tilbake til utsnittet som sviktet før det neste er hentet, prøves det på nytt', async () => {
+  await slåPåKommuneplan()
+  hent('kommuneplan 1000', 'feil')
+  trykk('vis 2000 m')
+
+  trykk('vis 1000 m')
+
+  expect(screen.queryByText(/Får ikke hentet/)).toBeNull()
+  hent('kommunedelplan 1000', 'tomt')
+  hent('kommuneplan 1000', 'treff')
+  expect(vist()).toEqual(['kommuneplan'])
+})
+
+test('et utsnitt man forlot halvveis, venter på begge bildene når man kommer tilbake', async () => {
+  await slåPåKommuneplan()
+  hent('kommunedelplan 1000', 'treff')
+  trykk('vis 2000 m')
+  trykk('vis 1000 m')
+
+  hent('kommuneplan 1000', 'treff')
+
+  expect(vist()).toEqual([])
+})
