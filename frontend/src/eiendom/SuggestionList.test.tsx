@@ -41,11 +41,14 @@ type Valg = {
   /** Svaret på forslag, eller null når kilden svikter */
   svar?: () => Forslagsliste | null | Promise<Forslagsliste>
   kommunenummer?: string | null
-  leggTilSvikter?: boolean
+  /** Alle tillegg svikter, eller bare disse bruksnumrene */
+  leggTilSvikter?: boolean | number[]
+  /** Holder igjen svaret på et tillegg */
+  leggTilVenter?: Promise<void>
 }
 
 /** Simulert backend med ett prosjekt og to tiltaksdeler. */
-function vis({ svar = () => liste(), kommunenummer = null, leggTilSvikter = false }: Valg = {}) {
+function vis({ svar = () => liste(), kommunenummer = null, leggTilSvikter = false, leggTilVenter }: Valg = {}) {
   const kall: { metode: string; url: string; innhold?: unknown }[] = []
   let eiendommer: LagretEiendom[] = []
   let deler = [kabel, gjerde]
@@ -68,7 +71,8 @@ function vis({ svar = () => liste(), kommunenummer = null, leggTilSvikter = fals
     }
     if (url === '/api/prosjekter/1/eiendommer') {
       if (metode === 'GET') return Response.json(eiendommer)
-      if (leggTilSvikter) return Response.json({ title: 'Fant ingen teiggrense' }, { status: 404 })
+      await leggTilVenter
+      if (leggTilSvikter === true || (leggTilSvikter && leggTilSvikter.includes(innhold.bnr))) return Response.json({ title: 'Fant ingen teiggrense' }, { status: 404 })
       const ny = { ...innhold, id: `e${innhold.bnr}`, adresser: [], teiger: [], hentet: '2026-11-27T12:00:00Z' }
       eiendommer = [...eiendommer, ny]
       return Response.json(ny, { status: 201 })
@@ -230,4 +234,77 @@ test('et tregt svar fra før endringen blir ikke stående, og lagringen venter i
   slipp(liste(forslag(6)))
   await new Promise((ferdig) => setTimeout(ferdig, 20))
   expect(radtekster()).toEqual([expect.stringContaining('4627-8/899')])
+})
+
+const lagtTil = (kall: ReturnType<typeof vis>) =>
+  kall.filter((k) => k.metode === 'POST').map((k) => (k.innhold as { bnr: number }).bnr)
+
+test('«Legg til alle» legger til forslagene i prosjektets kommune, og kartet blir stående', async () => {
+  const kall = vis({
+    kommunenummer: '4627',
+    svar: () => liste(forslag(6), forslag(1, { kommunenummer: '4601' }), forslag(900)),
+  })
+  await seksjon()
+
+  trykk('Legg til alle')
+
+  await waitFor(() => expect(rader()).toHaveLength(1))
+  expect(rader()[0].textContent).toContain('4601-8/1')
+  expect(lagtTil(kall)).toEqual([6, 900])
+  expect(kall.find((k) => k.metode === 'POST')!.innhold).toMatchObject({ kilde: 'forslag' })
+  expect(screen.getByTestId('utsnitt').textContent).toBe('urørt')
+  expect(screen.queryByRole('button', { name: 'Legg til alle' })).toBeNull()
+})
+
+test('det som feiler under «Legg til alle», blir stående med melding, og resten legges til', async () => {
+  const kall = vis({ svar: () => liste(forslag(6), forslag(899), forslag(900)), leggTilSvikter: [6, 900] })
+  await seksjon()
+
+  trykk('Legg til alle')
+
+  await waitFor(() => expect(lagtTil(kall)).toEqual([6, 899, 900]))
+  await waitFor(() => expect(rader()).toHaveLength(2))
+  for (const rad of rader()) {
+    expect((await within(rad).findByRole('alert')).textContent).toBe(
+      'Eiendommen ble ikke lagt til. Fant ingen teiggrense',
+    )
+  }
+})
+
+test.each([
+  ['skjult når forslagene ligger i flere', [forslag(6), forslag(1, { kommunenummer: '4601' })], false],
+  ['vist når forslagene ligger i én', [forslag(6), forslag(900)], true],
+])('uten kommune i prosjektet er «Legg til alle» %s', async (_, funnet, vist) => {
+  vis({ svar: () => liste(...funnet) })
+  await seksjon()
+
+  expect(screen.queryByRole('button', { name: 'Legg til alle' }) !== null).toBe(vist)
+  expect(screen.getAllByRole('button', { name: 'Legg til' })).toHaveLength(2)
+})
+
+test('mens «Legg til alle» pågår, kan man ikke legge til mer, og et nytt forsøk rydder bort feilen', async () => {
+  const svikter = [6]
+  let slipp: () => void = () => {}
+  const kall = vis({
+    svar: () => liste(forslag(6), forslag(900)),
+    leggTilSvikter: svikter,
+    leggTilVenter: new Promise<void>((ferdig) => (slipp = ferdig)),
+  })
+  await seksjon()
+  const knapper = () => screen.getAllByRole<HTMLButtonElement>('button', { name: /^Legg til/ })
+
+  trykk('Legg til alle')
+
+  await waitFor(() => expect(knapper().every((k) => k.disabled)).toBe(true))
+  // Neste sendes ikke før den forrige har fått svar
+  expect(lagtTil(kall)).toEqual([6])
+  slipp()
+  await waitFor(() => expect(rader()).toHaveLength(1))
+  await waitFor(() => expect(knapper().some((k) => k.disabled)).toBe(false))
+  expect(screen.getByRole('alert')).toBeTruthy()
+
+  svikter.length = 0
+  trykk('Legg til alle')
+
+  await waitFor(() => expect(screen.queryByRole('region', { name: 'Berørte eiendommer' })).toBeNull())
 })
