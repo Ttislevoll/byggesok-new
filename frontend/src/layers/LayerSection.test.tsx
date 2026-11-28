@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { Fragment } from 'react'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, expect, test, vi } from 'vitest'
 import App from '@/App'
@@ -18,6 +19,12 @@ vi.mock('@/map/MapView', async () => {
             .map(([lag]) => lag)
             .join(' ')}
         </p>
+        {(['reguleringsplan', 'kommuneplan'] as const).map((plan) => (
+          <Fragment key={plan}>
+            <button onClick={() => kart.onPlanfeil(plan, true)}>{plan} feiler</button>
+            <button onClick={() => kart.onPlanfeil(plan, false)}>{plan} hentet</button>
+          </Fragment>
+        ))}
         {kart.onVerktøy && (
           <DrawingToolbar
             verktøy={kart.verktøy}
@@ -87,14 +94,24 @@ const slå = (navn: string) => fireEvent.click(bryter(navn))
 const synlige = () => screen.getByTestId('synlige').textContent!.split(' ').filter(Boolean).sort()
 const alle = ['eiendommer', 'eiendomsgrenser', 'tiltaksdeler']
 
-test('kartlagene ligger i en seksjon som er lukket fra start, og alle tre er på', async () => {
+test('kartlagene ligger i en lukket seksjon, og fra start er alle unntatt planlagene på', async () => {
   vis()
   await rad()
 
   expect(screen.getByText('Kartlag').closest('details')!.open).toBe(false)
   for (const navn of ['Tiltaksdeler', 'Prosjektets eiendommer', 'Eiendomsgrenser'])
     expect(bryter(navn).checked).toBe(true)
+  for (const navn of ['Reguleringsplan', 'Kommuneplan']) expect(bryter(navn).checked).toBe(false)
   expect(synlige()).toEqual(alle)
+  // Øverste lag i kartet står først
+  const navn = screen.getAllByRole<HTMLInputElement>('checkbox').map((b) => b.closest('label')!.textContent)
+  expect(navn).toEqual([
+    'Tiltaksdeler',
+    'Prosjektets eiendommer',
+    'Eiendomsgrenser',
+    'Reguleringsplan',
+    'Kommuneplan',
+  ])
 })
 
 test.each([
@@ -174,4 +191,54 @@ test('valgene går tilbake til utgangsstillingen når man forlater prosjektet', 
   await rad()
   expect(bryter('Eiendomsgrenser').checked).toBe(true)
   expect(synlige()).toEqual(alle)
+})
+
+test.each([
+  ['Reguleringsplan', 'reguleringsplan', 'vertikalniva_2'],
+  ['Kommuneplan', 'kommuneplan', 'kommuneplan'],
+])('«%s» kan slås på, og har da tegnforklaring i et eget rullbart vindu', async (navn, lag, legendelag) => {
+  vis()
+  await rad()
+  const forklaring = () => screen.queryByRole('region', { name: `Tegnforklaring for ${lag}`, hidden: true })
+  expect(forklaring()).toBeNull()
+
+  slå(navn)
+
+  expect(synlige()).toEqual([...alle, lag].sort())
+  expect(forklaring()!.className).toContain('overflow-auto')
+  expect(forklaring()!.querySelector('img')!.src).toContain(`REQUEST=GetLegendGraphic&FORMAT=image/png&LAYER=${legendelag}`)
+
+  slå(navn)
+  expect(synlige()).toEqual(alle)
+  expect(forklaring()).toBeNull()
+})
+
+test.each([
+  ['Reguleringsplan', 'reguleringsplan'],
+  ['Kommuneplan', 'kommuneplan'],
+])('svikter kilden, sier raden for «%s» fra til kartbildet kommer', async (navn, lag) => {
+  vis()
+  await rad()
+  slå('Reguleringsplan')
+  slå('Kommuneplan')
+
+  trykk(`${lag} feiler`)
+
+  const melding = screen.getByText(`Får ikke hentet ${lag}`)
+  expect(melding.closest('li')).toBe(bryter(navn).closest('li'))
+  expect(screen.getAllByText(/Får ikke hentet/)).toHaveLength(1)
+
+  trykk(`${lag} hentet`)
+  expect(screen.queryByText(/Får ikke hentet/)).toBeNull()
+})
+
+test('seksjonen sier hva kartet ikke viser, og oppgir kilden til planene', async () => {
+  vis()
+  await rad()
+
+  const seksjon = screen.getByText('Kartlag').closest('details')!
+  expect(seksjon.textContent).toContain('Tomt kart betyr ikke at det ikke finnes en plan.')
+  expect(seksjon.textContent).toContain('Andre vertikalnivåer enn på grunnen vises ikke.')
+  expect(seksjon.textContent).toContain('Planforslag vises ikke i kartet. Spør kommunen.')
+  expect(seksjon.textContent).toContain('Kilde: Direktoratet for byggkvalitet og kommunene')
 })

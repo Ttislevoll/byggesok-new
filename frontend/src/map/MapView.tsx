@@ -3,25 +3,25 @@ import { boundingExtent } from 'ol/extent'
 import { defaults as standardInteraksjoner } from 'ol/interaction/defaults'
 import type BaseLayer from 'ol/layer/Base'
 import Map from 'ol/Map'
+import { unByKey } from 'ol/Observable'
 import Overlay from 'ol/Overlay'
 import 'ol/ol.css'
 import { useEffect, useRef, useState } from 'react'
 import type { Geometri } from '@/drawing/api'
 import { DrawingToolbar } from '@/drawing/DrawingToolbar'
-import { lagTiltaksdellag, nyttSenter, startTegning, tiltaksdelFeature } from './drawingSetup'
+import { nyttSenter, startTegning, tiltaksdelFeature } from './drawingSetup'
 import { startRedigering } from './editingSetup'
 import type { Kartlag, MapContent } from './mapContent'
 import {
   kanVelges,
   lagBakgrunnskart,
-  lagEiendomsgrenser,
   lagKartvisning,
-  lagTeiglag,
   norge,
   teigFeatures,
   utstrekning,
 } from './mapSetup'
 import { formaterKoordinat } from './coordinate'
+import { lagKartlagene } from './layerStack'
 import { startMåling } from './measureSetup'
 
 // minResolution: små eiendommer skal vises med litt omgivelser
@@ -33,15 +33,9 @@ export function MapView(innhold: MapContent) {
   const { lagrede, forhåndsvisning, utsnitt, startutsnitt, fremhevet, boks, onKlikk, onHover } = innhold
   const { redigering, onRedigert, onFerdig, onAngre, onGjørOm, senterPå } = innhold
   const { tiltaksdeler, valgtTiltaksdel, verktøy, kartmelding, onVerktøy, onPåbegynt, onTegnet, onVelgTiltaksdel } = innhold
-  const { måling, onMål, fremhevedeTeiger, synlige } = innhold
+  const { måling, onMål, fremhevedeTeiger, synlige, onPlanfeil } = innhold
   const [målt, setMålt] = useState<Geometri | null>(null)
-  const [lag] = useState(() => ({
-    eiendomsgrenser: lagEiendomsgrenser(),
-    lagrede: lagTeiglag('lagrede'),
-    forhåndsvisning: lagTeiglag('forhåndsvisning'),
-    fremhevet: lagTeiglag('fremhevet'),
-    tiltaksdeler: lagTiltaksdellag(),
-  }))
+  const [lag] = useState(lagKartlagene)
   const [velgbart, setVelgbart] = useState(false)
   // Kartet settes opp én gang, så det leser de gjeldende funksjonene herfra
   // `opptatt`: man tegner, måler eller redigerer, og klikk skal ikke velge noe
@@ -57,7 +51,7 @@ export function MapView(innhold: MapContent) {
   useEffect(() => {
     const kart = new Map({
       target: element.current!,
-      layers: [lagBakgrunnskart(), lag.eiendomsgrenser, lag.lagrede, lag.forhåndsvisning, lag.fremhevet, lag.tiltaksdeler],
+      layers: [lagBakgrunnskart(), ...Object.values(lag)],
       view: lagKartvisning(),
       // Må settes selv om det er standardvalg: elementet har tabIndex for piltastene,
       // og da krever Map ellers fokus før musa virker, så første dra blir ignorert.
@@ -103,8 +97,18 @@ export function MapView(innhold: MapContent) {
     return () => kart.setTarget(undefined)
   }, [lag])
 
+  // Står foran effekten som setter synligheten, så en feil som glemmes der også blir meldt
+  useEffect(() => {
+    const lyttere = (['reguleringsplan', 'kommuneplan'] as const).map((plan) =>
+      lag[plan].on('propertychange', () => onPlanfeil(plan, lag[plan].get('feilet') as boolean)),
+    )
+    return () => unByKey(lyttere)
+  }, [lag, onPlanfeil])
+
   useEffect(() => {
     const kartlag: Record<Kartlag, BaseLayer> = {
+      kommuneplan: lag.kommuneplan,
+      reguleringsplan: lag.reguleringsplan,
       eiendomsgrenser: lag.eiendomsgrenser,
       eiendommer: lag.lagrede,
       tiltaksdeler: lag.tiltaksdeler,
