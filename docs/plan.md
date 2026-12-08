@@ -301,7 +301,8 @@ Erstatter det trinn 8 sier om oppgitte felter, murfelter og «Mangler».
 
 - Bakgrunnskartet og eiendomsgrensene får en felles feilstripe øverst i kartet: «Får ikke hentet bakgrunnskartet» og/eller «Får ikke hentet eiendomsgrenser».
 - Eiendomsgrensene får i tillegg meldingen i raden for laget, som planlagene.
-- Stripen forsvinner når bildene kommer igjen, og neste kartbevegelse prøver på nytt. Et skjult lag gir ingen feilmelding.
+- Stripen forsvinner når bildene kommer igjen, og neste kartbevegelse prøver på nytt. For bakgrunnskartet hentes bare flisene som feilet, og stripen står til alle er hentet.
+- Et skjult lag gir ingen feilmelding, heller ikke eiendomsgrensene når kartet er zoomet så langt ut at de ikke vises.
 - De andre kildene har allerede feilmelding.
 
 ### Oppgaver for trinn 11
