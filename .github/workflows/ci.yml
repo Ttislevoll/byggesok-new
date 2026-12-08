@@ -33,8 +33,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
+        id: dotnet
         with:
           dotnet-version: 10.0.x
+      # Runneren har nyere SDK-er installert. Lås til den vi nettopp satte opp.
+      - run: dotnet new globaljson --sdk-version ${{ steps.dotnet.outputs.dotnet-version }} --force
       # Hver testklasse migrerer i InitializeAsync, og samtidig mot en tom database kolliderer de.
       # Migrer én gang først.
       - run: dotnet tool restore
