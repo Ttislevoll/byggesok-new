@@ -41,6 +41,7 @@ jobs:
       # Hver testklasse migrerer i InitializeAsync, og samtidig mot en tom database kolliderer de.
       # Migrer én gang først.
       - run: dotnet tool restore
+      - run: dotnet restore
       - run: dotnet ef database update --project Byggesok.Api --connection "$BYGGESOK_TESTDB"
       - run: dotnet test
 
