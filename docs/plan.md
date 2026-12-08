@@ -101,7 +101,7 @@ Hvert trinn avsluttes med noe du kan prøve, og testene skal være grønne.
 | 8b | **Tiltakstyper og generelle felter**: fem tiltakstyper, typen kan byttes, felter etter geometritype | Alle typene kan velges og byttes, og «Oppgitt av deg» gir mening for punkt, linje og flate |
 | 9 | **Forslag fra tegning**: berørte eiendommer, bekreft for å legge til, varsel når noe ligger utenfor prosjektets eiendommer | En kabel over flere eiendommer foreslår alle |
 | 10 | **Kartlag**: av og på for eiendomsgrenser, prosjektets eiendommer, tiltaksdeler, reguleringsplan og kommuneplan, og varsel om planforslag | Planlagene vises riktig plassert på Askøy |
-| 11 | **Avslutning**: «Analyser tiltak», feilmeldinger når kilder er nede, gjennomgang | Hele flyten er prøvd på en ekte eiendom |
+| 11 | **Avslutning**: «Analyser tiltak» og feilmeldinger når kartkilder er nede | «Analyser tiltak» viser at ingenting er kontrollert, og bakgrunnskartet og eiendomsgrensene sier fra når kilden ikke svarer, testet automatisk og prøvd for hånd ved å blokkere tjenesten |
 
 ### Avklaringer for trinn 4
 
@@ -290,6 +290,27 @@ Erstatter det trinn 8 sier om oppgitte felter, murfelter og «Mangler».
 | 10.2 | **Reguleringsplan og kommuneplan** | 10.1 | Planlagene kan slås på, har 60 % dekkevne, riktig rekkefølge, tegnforklaring, kildehenvisning, feilmelding og faste merknader. Testene viser riktig tjeneste, lag og koordinatsystem, og et kjent sted på Askøy er sammenlignet for hånd med kommunens planinnsyn. |
 | 10.3 | **Varsel om planforslag** | Ingen | Et prosjekt på Askøy viser planforslagene som er funnet for eiendommene og tiltaksdelene, oppdatert etter endringer. Feil og delvis svar vises riktig, og et tomt prosjekt får ingen seksjon. |
 
+### Avklaringer for trinn 11
+
+**Analyser tiltak**
+
+- Knappen står fast nederst i høyre kolonne og er alltid aktiv, også i et prosjekt uten tiltaksdeler.
+- Et klikk viser «Analyse er ikke tilgjengelig ennå. Ingenting i prosjektet er kontrollert.» over knappen. Meldingen står til man forlater prosjektet, lagres ikke og sendes ikke til backend.
+
+**Feilmeldinger**
+
+- Bakgrunnskartet og eiendomsgrensene får en felles feilstripe øverst i kartet: «Får ikke hentet bakgrunnskartet» og/eller «Får ikke hentet eiendomsgrenser».
+- Eiendomsgrensene får i tillegg meldingen i raden for laget, som planlagene.
+- Stripen forsvinner når bildene kommer igjen, og neste kartbevegelse prøver på nytt. Et skjult lag gir ingen feilmelding.
+- De andre kildene har allerede feilmelding.
+
+### Oppgaver for trinn 11
+
+| # | Oppgave | Blokkert av | Ferdig når |
+|---|---|---|---|
+| 11.1 | **Analyser tiltak** | Ingen | Knappen viser meldingen i alle prosjekter, også uten tiltaksdeler, og meldingen forsvinner når man forlater prosjektet. |
+| 11.2 | **Feilstripe i kartet** | Ingen | Bakgrunnskart og eiendomsgrenser som svikter, gir stripe øverst i kartet, og eiendomsgrensene også melding i raden for laget. Stripen forsvinner når kilden svarer igjen, og et skjult lag gir ingen melding. |
+
 ### Risikoer
 
 - **Eiendomsgrenser:** Matrikkelgrenser har varierende nøyaktighet. Appen må ikke fremstille dem som juridisk dokumenterte.
@@ -306,6 +327,13 @@ Rekkefølgen er et forslag og planlegges på nytt før hver milepæl.
 | 4 | **AI-assistent**: oppfølgingsspørsmål og oppdaterte vurderinger |
 | 5 | **Arbeidsliste og rapport** |
 | 6 | **Typespesifikke felter og flere kommuner** |
+
+### Ønsker for analysen (milepæl 2)
+
+- «Analyser tiltak» gjelder hele prosjektet og sjekker alle tiltaksdelene mot kartlag som skred, radon og sjø.
+- Resultatet er en rapport der hvert funn tydelig viser hvilken tiltaksdel det gjelder, for eksempel at en tiltaksdel ligger i et aktsomhetsområde for jordskred.
+- Rapporten skal senere brukes av en AI-agent som skriver byggesøknaden.
+- Sjekkene i `byggesok-old` (`Services/Sjekker`, `docs/sjekker-apne-punkter.md`) er utgangspunktet.
 
 Alle funn skal merkes som **verifisert faktum**, **automatisk regelkontroll**, **AI-vurdering** eller **ikke kontrollert**, med kilde og hentedato.
 
@@ -328,5 +356,8 @@ AI tolker og forklarer. Den lager ikke geografiske eller juridiske fakta.
 - Har vi lov til å bruke DiBKs plantjenester uten å være part i Norge digitalt, og hvordan får milepæl 2 tilgang til planenes geometri og egenskaper? Må avklares med DiBK før andre tar appen i bruk.
 - Hvordan få lovlig tilgang til Askøys plandokumenter automatisk (Norkart eller kommunen)? Ingen skraping.
 - Hvilke krav og grenseverdier gjelder for mur? Må komme fra deg eller en fagperson. Se `docs/sjekker-apne-punkter.md` i `byggesok-old`.
+- Analysen: heter resultatene «treff» eller «funn»? Planen bruker «funn», og «treff» brukes om søketreff.
+- Analysen: betyr «sjøgrense» avstand til sjø (100-metersbeltet) eller marin grense fra NGU?
+- Analysen: hvordan skal eiendommene være med? Funn på tiltaksdelene med berørte eiendommer som tilleggsopplysning, egne sjekker av teigene, eller krav om at alle berørte eiendommer er lagt til?
 - Hvilken språkmodell og leverandør skal agentene bruke?
 - Hvordan skal appen driftes, og trengs innlogging?

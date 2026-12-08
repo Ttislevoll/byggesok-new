@@ -26,6 +26,10 @@ En teig slik kilden viste den da den ble hentet, lagret i prosjektet. Ikke jurid
 Én planlagt ting tegnet på kartet, med egen tiltakstype, navn og geometri.
 _Avoid_: Objekt, figur, element, tiltak (om en enkelt strek)
 
+**Tiltak**:
+Alle tiltaksdelene i et prosjekt sett under ett, altså det som til slutt søkes om.
+_Avoid_: Tiltak om én enkelt tiltaksdel
+
 **Tiltakstype**:
 Hva slags ting en tiltaksdel er: mur, garasje, tilbygg, pergola eller balkong. Sier ingenting om hvordan den er tegnet; alle typer kan være punkt, linje eller flate.
 
