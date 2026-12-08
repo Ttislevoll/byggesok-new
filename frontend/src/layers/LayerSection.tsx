@@ -1,6 +1,7 @@
-import type { Feillag, Kartlag, Synlighet } from '@/map/mapContent'
+import type { Kartfeil, Kartlag, Synlighet } from '@/map/mapContent'
 import type { Kartutsnitt } from '@/map/mapSetup'
 import { erPlanslag, planslag, plankilde, plantitler } from '@/plans/kinds'
+import { kartmeldinger } from './mapErrors'
 import { PlanDetails } from './PlanDetails'
 
 /** Øverste lag i kartet står først */
@@ -14,8 +15,7 @@ const rader: [Kartlag, string][] = [
 type Props = {
   synlige: Synlighet
   onVis: (lag: Kartlag, synlig: boolean) => void
-  /** Lagene der kartbildet uteble */
-  feil: Partial<Record<Feillag, boolean>>
+  feil: Kartfeil
   /** Det tegnforklaringene gjelder. Null til kartet har meldt fra. */
   kartutsnitt: Kartutsnitt | null
   /** Det tegnes eller redigeres, så tiltaksdelene kan ikke skjules */
@@ -24,6 +24,7 @@ type Props = {
 
 /** Av og på for kartlagene, lukket fra start. */
 export function LayerSection({ synlige, onVis, feil, kartutsnitt, tiltaksdelerLåst }: Props) {
+  const { eiendomsgrenser: grensefeil } = kartmeldinger({ synlige, feil })
   return (
     <details className="text-sm">
       <summary className="cursor-pointer text-base font-semibold">Kartlag</summary>
@@ -44,9 +45,9 @@ export function LayerSection({ synlige, onVis, feil, kartutsnitt, tiltaksdelerL�
                 />
                 {navn}
               </label>
-              {lag === 'eiendomsgrenser' && synlige[lag] && feil[lag] && (
+              {lag === 'eiendomsgrenser' && grensefeil && (
                 <p role="alert" className="text-xs text-destructive">
-                  Får ikke hentet eiendomsgrenser
+                  {grensefeil}
                 </p>
               )}
               {erPlanslag(lag) && synlige[lag] && (

@@ -37,7 +37,7 @@ backend/
     Database/        DbContext og Migrations
   Byggesok.Tests/
 frontend/src/
-  map/  drawing/  eiendom/  layers/  plans/  prosjekter/
+  map/  drawing/  eiendom/  layers/  plans/  prosjekter/  analysis/
 ```
 
 ### Datamodell

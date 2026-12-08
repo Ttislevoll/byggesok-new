@@ -1,14 +1,18 @@
-import { afterEach, expect, test, vi } from 'vitest'
-import type BaseLayer from 'ol/layer/Base'
 import type ImageTile from 'ol/ImageTile'
+import type BaseLayer from 'ol/layer/Base'
 import type ImageLayer from 'ol/layer/Image'
+import Map from 'ol/Map'
 import type ImageWMS from 'ol/source/ImageWMS'
+import View from 'ol/View'
+import { afterEach, expect, test, vi } from 'vitest'
+import { kanVelges, lagBakgrunnskart, lagEiendomsgrenser, lagKartvisning, lagPlanlag, lyttPåFeil, prøvIgjen, norge, tegnforklaringer, teigFeatures, utstrekning } from './mapSetup'
 
+/** Et lag med ett kartbilde, slik eiendomsgrensene og planlagene er */
 type Bildelag = ImageLayer<ImageWMS>
-import { kanVelges, lagBakgrunnskart, lagEiendomsgrenser, lagKartvisning, lagPlanlag, prøvIgjen, norge, tegnforklaringer, teigFeatures, utstrekning } from './mapSetup'
 
 afterEach(() => {
   vi.restoreAllMocks()
+  vi.unstubAllGlobals()
 })
 
 // Forventede verdier er regnet ut for hånd fra Kartverkets WMTSCapabilities for utm32n:
@@ -220,31 +224,79 @@ test('uten feil gjør en kartbevegelse ingenting ekstra', () => {
 /** Ber bakgrunnskartet om en flis slik kartet gjør, uten å hente den */
 function flis(lag: ReturnType<typeof lagBakgrunnskart>, x: number) {
   const kilde = lag.getSource()!
-  const flisen = kilde.getTile(12, 1728 + x, 1691, 1, kilde.getProjection()!)
+  const flisen = kilde.getTile(12, 1728 + x, 1691, 1, kilde.getProjection()!) as ImageTile
   flisen.load()
-  return (flisen as ImageTile).getImage() as HTMLImageElement
+  return flisen
 }
 
-test('bakgrunnskartet melder fra når en flis ikke kommer, og feilen står til neste kartbevegelse har hentet på nytt', async () => {
+const bildet = (flisen: ImageTile) => flisen.getImage() as HTMLImageElement
+
+function utenLerret() {
   vi.spyOn(console, 'error').mockImplementation(() => {})
   // En flis som feiler, tegnes som et tomt lerret, og jsdom har ikke lerret
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({ fillRect() {} } as never)
   // Og en flis uten størrelse regnes som tom
   vi.spyOn(HTMLImageElement.prototype, 'naturalWidth', 'get').mockReturnValue(256)
   vi.spyOn(HTMLImageElement.prototype, 'naturalHeight', 'get').mockReturnValue(256)
+}
+
+test('bakgrunnskartet melder fra når en flis ikke kommer, og feilen står til flisen er hentet på nytt', async () => {
+  utenLerret()
   const lag = lagBakgrunnskart()
   const meldt = følgFeil(lag)
   const feilet = flis(lag, 0)
-  const hel = flis(lag, 1)
+  const feiletBilde = bildet(feilet)
 
-  await svar(feilet, 'error')
-  await svar(hel, 'load')
+  await svar(feiletBilde, 'error')
+  await svar(bildet(flis(lag, 1)), 'load')
   expect(meldt).toEqual([true])
 
   prøvIgjen(lag, 1)
-  const nytt = flis(lag, 0)
-  expect(nytt).not.toBe(feilet)
-  expect(nytt.src).toBe(feilet.src)
-  await svar(nytt, 'load')
+  expect(bildet(feilet)).not.toBe(feiletBilde)
+  expect(bildet(feilet).src).toBe(feiletBilde.src)
+  // En annen flis som kommer, opphever ikke feilen
+  await svar(bildet(flis(lag, 2)), 'load')
+  expect(meldt).toEqual([true])
+
+  await svar(bildet(feilet), 'load')
   expect(meldt).toEqual([true, false])
+})
+
+test('et nytt forsøk på bakgrunnskartet henter bare flisene som feilet', async () => {
+  utenLerret()
+  const lag = lagBakgrunnskart()
+  const kilde = lag.getSource()
+  const hel = flis(lag, 1)
+  const heltBilde = bildet(hel)
+  await svar(heltBilde, 'load')
+  await svar(bildet(flis(lag, 0)), 'error')
+
+  prøvIgjen(lag, 1)
+
+  expect(lag.getSource()).toBe(kilde)
+  expect(bildet(hel)).toBe(heltBilde)
+})
+
+test('feilen meldes med en gang man begynner å lytte, ikke bare når den skifter', async () => {
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+  const lag = lagEiendomsgrenser()
+  await svar(kartbilde(lag), 'error')
+  const meldt: boolean[] = []
+
+  lyttPåFeil(lag, (feilet) => meldt.push(feilet))
+
+  expect(meldt).toEqual([true])
+})
+
+test('eiendomsgrenser som feiler etter at kartet er zoomet ut forbi dem, melder ingen feil', async () => {
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+  const lag = lagEiendomsgrenser()
+  const meldt = følgFeil(lag)
+  const bilde = kartbilde(lag)
+  vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} })
+  new Map({ layers: [lag], view: new View({ projection: lag.getSource()!.getProjection()!, center: [291000, 6703000], resolution: 2.64 }) })
+
+  await svar(bilde, 'error')
+
+  expect(meldt).toEqual([])
 })

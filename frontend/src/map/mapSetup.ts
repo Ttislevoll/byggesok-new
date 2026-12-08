@@ -1,14 +1,13 @@
 import { boundingExtent } from 'ol/extent'
 import Feature from 'ol/Feature'
 import Polygon from 'ol/geom/Polygon'
+import type Tile from 'ol/Tile'
 import type BaseLayer from 'ol/layer/Base'
-import type Layer from 'ol/layer/Layer'
 import ImageLayer from 'ol/layer/Image'
 import TileLayer from 'ol/layer/Tile'
 import VectorLayer from 'ol/layer/Vector'
 import Projection from 'ol/proj/Projection'
 import ImageWMS from 'ol/source/ImageWMS'
-import type Source from 'ol/source/Source'
 import VectorSource from 'ol/source/Vector'
 import WMTS from 'ol/source/WMTS'
 import Fill from 'ol/style/Fill'
@@ -27,33 +26,42 @@ const origo = [-2000000, 9045984]
 const nivåer = Array.from({ length: 19 }, (_, nivå) => nivå)
 const oppløsninger = nivåer.map((nivå) => 21664 / 2 ** nivå)
 
-/** Kartverkets topografiske kart. Egenskapen `feilet` sier om en flis uteble siden forrige forsøk. */
+/**
+ * Kartverkets topografiske kart. Egenskapen `feilet` sier om noen fliser uteble.
+ * Flisene kommer hver for seg, så feilen står til alle som uteble, er hentet.
+ */
 export function lagBakgrunnskart() {
-  return medFeilmelding(new TileLayer<WMTS>(), (meld) => {
-    const kilde = new WMTS({
-      url: 'https://cache.kartverket.no/v1/wmts/1.0.0/{Layer}/default/{TileMatrixSet}/{TileMatrix}/{TileRow}/{TileCol}.png',
-      requestEncoding: 'REST',
-      layer: 'topo',
-      style: 'default',
-      matrixSet: 'utm32n',
-      format: 'image/png',
-      projection: utm32,
-      tileGrid: new WMTSTileGrid({
-        origin: origo,
-        resolutions: oppløsninger,
-        matrixIds: nivåer.map((nivå) => String(nivå).padStart(2, '0')),
-      }),
-      attributions: '© <a href="https://www.kartverket.no/">Kartverket</a>',
-    })
-    // Flisene kommer hver for seg, så én som kommer, opphever ikke en annen som uteble
-    let uteble = false
-    kilde.on('tileloaderror', () => {
-      uteble = true
-      meld(kilde, true)
-    })
-    kilde.on('tileloadend', () => uteble || meld(kilde, false))
-    return kilde
+  const kilde = new WMTS({
+    url: 'https://cache.kartverket.no/v1/wmts/1.0.0/{Layer}/default/{TileMatrixSet}/{TileMatrix}/{TileRow}/{TileCol}.png',
+    requestEncoding: 'REST',
+    layer: 'topo',
+    style: 'default',
+    matrixSet: 'utm32n',
+    format: 'image/png',
+    projection: utm32,
+    tileGrid: new WMTSTileGrid({
+      origin: origo,
+      resolutions: oppløsninger,
+      matrixIds: nivåer.map((nivå) => String(nivå).padStart(2, '0')),
+    }),
+    attributions: '© <a href="https://www.kartverket.no/">Kartverket</a>',
   })
+  const visning = new TileLayer({ source: kilde })
+  const uteble = new Set<Tile>()
+  const meld = () => visning.set('feilet', uteble.size > 0)
+  meld()
+  kilde.on('tileloaderror', (h) => {
+    uteble.add(h.tile)
+    meld()
+  })
+  kilde.on('tileloadend', (h) => {
+    // Kartet tegnes ikke på nytt av seg selv for en flis det ikke ba om
+    if (uteble.delete(h.tile)) visning.changed()
+    meld()
+  })
+  // Bare flisene som uteble, hentes på nytt, så resten av kartet blir stående
+  nyttForsøk.set(visning, () => uteble.forEach((flis) => flis.load()))
+  return visning
 }
 
 /** Omtrent målestokk 1:5000 (0,28 mm per piksel). Herfra og nærmere kan eiendommer velges. */
@@ -63,20 +71,25 @@ export const kanVelges = (oppløsning: number) => oppløsning < grenseoppløsnin
 
 /** Eiendomsgrensene fra matrikkelen, bare når kartet er nært nok til å velge. Egenskapen `feilet` sier om kartbildet uteble. */
 export function lagEiendomsgrenser() {
-  return medFeilmelding(new ImageLayer<ImageWMS>({ maxResolution: grenseoppløsning }), (meld) =>
-    bildeSomMelder(
+  return medFeilmelding(
+    new ImageLayer({ maxResolution: grenseoppløsning }),
+    () =>
       new ImageWMS({
         url: 'https://wms.geonorge.no/skwms1/wms.matrikkelkart',
         params: { LAYERS: 'eiendomsgrense' },
         projection: utm32,
       }),
-      meld,
-    ),
   )
 }
 
 /** Hvordan hvert lag med feilmelding henter alt på nytt */
 const nyttForsøk = new WeakMap<BaseLayer, () => void>()
+
+/** Melder feilen til `lag` med en gang og hver gang den skifter */
+export function lyttPåFeil(lag: BaseLayer, meld: (feilet: boolean) => void) {
+  meld(lag.get('feilet') as boolean)
+  return lag.on('propertychange', (h) => h.key === 'feilet' && meld(lag.get('feilet') as boolean))
+}
 
 /**
  * Etter hver kartbevegelse: et lag som har feilet, hentes på nytt, og feilen står til det er hentet.
@@ -88,17 +101,32 @@ export function prøvIgjen(lag: BaseLayer, oppløsning: number) {
   if (oppløsning >= lag.getMaxResolution()) lag.set('feilet', false)
 }
 
-type Melding<S> = (kilde: S, feilet: boolean) => void
-
 /**
- * Gir laget en kilde fra `nyKilde` og egenskapen `feilet`. Kilden melder fra med `meld`,
- * og bare kilden laget har nå, teller. Et skjult lag har ingen feil.
+ * Gir et lag med ett kartbilde en kilde fra `nyKilde` og egenskapen `feilet`, som sier om siste kartbilde uteble.
+ * Et skjult lag har ingen feil.
  */
-function medFeilmelding<S extends Source, L extends Layer<S>>(visning: L, nyKilde: (meld: Melding<S>) => S) {
+function medFeilmelding(visning: ImageLayer<ImageWMS>, nyKilde: () => ImageWMS) {
   visning.set('feilet', false)
-  const meld: Melding<S> = (kilde, feilet) => kilde === visning.getSource() && visning.set('feilet', feilet)
+
+  function kildeSomMelder() {
+    const kilde = nyKilde()
+    const meld = (feilet: boolean) => {
+      if (kilde !== visning.getSource()) return
+      // Et svar som kommer etter at kartet er zoomet forbi laget, gjelder ikke noe som vises
+      const kart = visning.getMapInternal()
+      if (feilet && kart?.getView().isDef() && !visning.isVisible(kart.getView())) return
+      visning.set('feilet', feilet)
+    }
+    // Et sent svar på et eldre utsnitt teller ikke
+    let siste: unknown
+    kilde.on('imageloadstart', (h) => (siste = h.image))
+    kilde.on('imageloadend', (h) => h.image === siste && meld(false))
+    kilde.on('imageloaderror', (h) => h.image === siste && meld(true))
+    return kilde
+  }
+
   // OpenLayers henter ikke et mislykket bilde på nytt, ikke engang etter refresh()
-  const hentPåNytt = () => visning.setSource(nyKilde(meld))
+  const hentPåNytt = () => visning.setSource(kildeSomMelder())
   hentPåNytt()
   nyttForsøk.set(visning, hentPåNytt)
   visning.on('change:visible', () => {
@@ -106,15 +134,6 @@ function medFeilmelding<S extends Source, L extends Layer<S>>(visning: L, nyKild
     visning.set('feilet', false)
   })
   return visning
-}
-
-/** Et sent svar på et eldre utsnitt teller ikke */
-function bildeSomMelder(kilde: ImageWMS, meld: Melding<ImageWMS>) {
-  let siste: unknown
-  kilde.on('imageloadstart', (h) => (siste = h.image))
-  kilde.on('imageloadend', (h) => h.image === siste && meld(kilde, false))
-  kilde.on('imageloaderror', (h) => h.image === siste && meld(kilde, true))
-  return kilde
 }
 
 const dibk = 'https://nap.ft.dibk.no/services/wms'
@@ -159,8 +178,9 @@ export const utenTreff = (bilde: HTMLImageElement) => bilde.naturalWidth <= 2 &&
 export function lagPlanlag(plan: Planslag) {
   const { url, deler } = planlag[plan]
   const lag = deler.map((del) => del.lag).join(',')
-  return medFeilmelding(new ImageLayer<ImageWMS>({ visible: false, opacity: 0.6 }), (meld) =>
-    bildeSomMelder(new ImageWMS({ url, params: { LAYERS: lag }, projection: utm32, attributions: plankilde }), meld),
+  return medFeilmelding(
+    new ImageLayer({ visible: false, opacity: 0.6 }),
+    () => new ImageWMS({ url, params: { LAYERS: lag }, projection: utm32, attributions: plankilde }),
   )
 }
 

@@ -9,15 +9,15 @@ import 'ol/ol.css'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Geometri } from '@/drawing/api'
 import { DrawingToolbar } from '@/drawing/DrawingToolbar'
-import { planslag } from '@/plans/kinds'
 import { nyttSenter, startTegning, tiltaksdelFeature } from './drawingSetup'
 import { startRedigering } from './editingSetup'
-import type { Feillag, Kartlag, MapContent } from './mapContent'
+import { feillag, type Feillag, type Kartlag, type MapContent } from './mapContent'
 import {
   kanVelges,
   lagBakgrunnskart,
   lagKartvisning,
   norge,
+  lyttPåFeil,
   prøvIgjen,
   teigFeatures,
   utstrekning,
@@ -25,9 +25,6 @@ import {
 import { formaterKoordinat } from './coordinate'
 import { lagKartlagene } from './layerStack'
 import { startMåling } from './measureSetup'
-
-/** Lagene som sier fra når kartbildene uteblir */
-const feillag: Feillag[] = [...planslag, 'eiendomsgrenser', 'bakgrunnskart']
 
 // minResolution: små eiendommer skal vises med litt omgivelser
 // Ekstra plass til venstre, så søkeboksen ikke dekker det som vises
@@ -108,9 +105,8 @@ export function MapView(innhold: MapContent) {
 
   // Står foran effekten som setter synligheten, så en feil som glemmes der også blir meldt
   useEffect(() => {
-    const lyttere = feillag.map((navn) =>
-      feilkilder[navn].on('propertychange', () => onKartfeil(navn, feilkilder[navn].get('feilet') as boolean)),
-    )
+    // Med en gang også: laget kan ha feilet før siden begynte å lytte
+    const lyttere = feillag.map((navn) => lyttPåFeil(feilkilder[navn], (feilet) => onKartfeil(navn, feilet)))
     return () => unByKey(lyttere)
   }, [feilkilder, onKartfeil])
 

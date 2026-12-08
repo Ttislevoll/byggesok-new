@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, type Dispatch, type SetStateActio
 import type { Geometri, Geometritype, Redigering } from '@/drawing/api'
 import type { Måletype } from '@/drawing/measure'
 import type { Teig } from '@/eiendom/api'
-import type { Planslag } from '@/plans/kinds'
+import { planslag, type Planslag } from '@/plans/kinds'
 import type { MapTiltaksdel } from './drawingSetup'
 import type { Kartutsnitt } from './mapSetup'
 
@@ -15,7 +15,11 @@ export type Kartlag = Planslag | 'eiendomsgrenser' | 'eiendommer' | 'tiltaksdele
 export type Synlighet = Record<Kartlag, boolean>
 
 /** Lagene kartet kan mangle bilder til. Bakgrunnskartet kan ikke slås av. */
-export type Feillag = Planslag | 'eiendomsgrenser' | 'bakgrunnskart'
+export const feillag = [...planslag, 'eiendomsgrenser', 'bakgrunnskart'] as const
+export type Feillag = (typeof feillag)[number]
+
+/** Lagene der kartbildene uteble */
+export type Kartfeil = Partial<Record<Feillag, boolean>>
 
 export type MapContent = {
   synlige: Synlighet

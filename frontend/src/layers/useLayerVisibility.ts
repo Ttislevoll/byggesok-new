@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from 'react'
-import { ingenting, useMapContent, type Feillag, type Kartlag } from '@/map/mapContent'
+import { ingenting, useMapContent, type Feillag, type Kartfeil, type Kartlag } from '@/map/mapContent'
 import type { Kartutsnitt } from '@/map/mapSetup'
 
 /**
@@ -8,7 +8,7 @@ import type { Kartutsnitt } from '@/map/mapSetup'
  */
 export function useLayerVisibility() {
   const [synlige, setSynlige] = useState(ingenting.synlige)
-  const [feil, setFeil] = useState<Partial<Record<Feillag, boolean>>>({})
+  const [feil, setFeil] = useState<Kartfeil>({})
   const visLag = useCallback((lag: Kartlag, synlig: boolean) => {
     setSynlige((forrige) => (forrige[lag] === synlig ? forrige : { ...forrige, [lag]: synlig }))
   }, [])
