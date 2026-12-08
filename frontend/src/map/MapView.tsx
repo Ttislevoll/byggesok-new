@@ -3,26 +3,31 @@ import { boundingExtent } from 'ol/extent'
 import { defaults as standardInteraksjoner } from 'ol/interaction/defaults'
 import Map from 'ol/Map'
 import { unByKey } from 'ol/Observable'
+import type BaseLayer from 'ol/layer/Base'
 import Overlay from 'ol/Overlay'
 import 'ol/ol.css'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Geometri } from '@/drawing/api'
 import { DrawingToolbar } from '@/drawing/DrawingToolbar'
 import { planslag } from '@/plans/kinds'
 import { nyttSenter, startTegning, tiltaksdelFeature } from './drawingSetup'
 import { startRedigering } from './editingSetup'
-import type { Kartlag, MapContent } from './mapContent'
+import type { Feillag, Kartlag, MapContent } from './mapContent'
 import {
   kanVelges,
   lagBakgrunnskart,
   lagKartvisning,
   norge,
+  prøvIgjen,
   teigFeatures,
   utstrekning,
 } from './mapSetup'
 import { formaterKoordinat } from './coordinate'
 import { lagKartlagene } from './layerStack'
 import { startMåling } from './measureSetup'
+
+/** Lagene som sier fra når kartbildene uteblir */
+const feillag: Feillag[] = [...planslag, 'eiendomsgrenser', 'bakgrunnskart']
 
 // minResolution: små eiendommer skal vises med litt omgivelser
 // Ekstra plass til venstre, så søkeboksen ikke dekker det som vises
@@ -33,9 +38,11 @@ export function MapView(innhold: MapContent) {
   const { lagrede, forhåndsvisning, utsnitt, startutsnitt, fremhevet, boks, onKlikk, onHover } = innhold
   const { redigering, onRedigert, onFerdig, onAngre, onGjørOm, senterPå } = innhold
   const { tiltaksdeler, valgtTiltaksdel, verktøy, kartmelding, onVerktøy, onPåbegynt, onTegnet, onVelgTiltaksdel } = innhold
-  const { måling, onMål, fremhevedeTeiger, synlige, onPlanfeil, onKartutsnitt } = innhold
+  const { måling, onMål, fremhevedeTeiger, synlige, onKartfeil, onKartutsnitt } = innhold
   const [målt, setMålt] = useState<Geometri | null>(null)
   const [lag] = useState(lagKartlagene)
+  const [bakgrunnskart] = useState(lagBakgrunnskart)
+  const feilkilder: Record<Feillag, BaseLayer> = useMemo(() => ({ ...lag, bakgrunnskart }), [lag, bakgrunnskart])
   const [velgbart, setVelgbart] = useState(false)
   // Kartet settes opp én gang, så det leser de gjeldende funksjonene herfra
   // `opptatt`: man tegner, måler eller redigerer, og klikk skal ikke velge noe
@@ -51,7 +58,7 @@ export function MapView(innhold: MapContent) {
   useEffect(() => {
     const kart = new Map({
       target: element.current!,
-      layers: [lagBakgrunnskart(), ...Object.values(lag)],
+      layers: [bakgrunnskart, ...Object.values(lag)],
       view: lagKartvisning(),
       // Må settes selv om det er standardvalg: elementet har tabIndex for piltastene,
       // og da krever Map ellers fokus før musa virker, så første dra blir ignorert.
@@ -90,20 +97,22 @@ export function MapView(innhold: MapContent) {
     })
     // Zoom og piltaster flytter kartet under en peker som står i ro
     kart.on('moveend', () => {
-      setVelgbart(kanVelges(kart.getView().getResolution()!))
+      const oppløsning = kart.getView().getResolution()!
+      setVelgbart(kanVelges(oppløsning))
+      for (const navn of feillag) prøvIgjen(feilkilder[navn], oppløsning)
       if (piksel) setPeker((forrige) => forrige && kart.getCoordinateFromPixel(piksel!))
     })
     kartet.current = kart
     return () => kart.setTarget(undefined)
-  }, [lag])
+  }, [lag, bakgrunnskart, feilkilder])
 
   // Står foran effekten som setter synligheten, så en feil som glemmes der også blir meldt
   useEffect(() => {
-    const lyttere = planslag.map((plan) =>
-      lag[plan].on('propertychange', () => onPlanfeil(plan, lag[plan].get('feilet') as boolean)),
+    const lyttere = feillag.map((navn) =>
+      feilkilder[navn].on('propertychange', () => onKartfeil(navn, feilkilder[navn].get('feilet') as boolean)),
     )
     return () => unByKey(lyttere)
-  }, [lag, onPlanfeil])
+  }, [feilkilder, onKartfeil])
 
   // Meldes også med en gang: et nytt prosjekt flytter ikke nødvendigvis kartet
   useEffect(() => {

@@ -1,6 +1,6 @@
-import type { Kartlag, Synlighet } from '@/map/mapContent'
+import type { Feillag, Kartlag, Synlighet } from '@/map/mapContent'
 import type { Kartutsnitt } from '@/map/mapSetup'
-import { erPlanslag, planslag, plankilde, plantitler, type Planslag } from '@/plans/kinds'
+import { erPlanslag, planslag, plankilde, plantitler } from '@/plans/kinds'
 import { PlanDetails } from './PlanDetails'
 
 /** Øverste lag i kartet står først */
@@ -14,8 +14,8 @@ const rader: [Kartlag, string][] = [
 type Props = {
   synlige: Synlighet
   onVis: (lag: Kartlag, synlig: boolean) => void
-  /** Planlagene der kartbildet uteble */
-  feil: Partial<Record<Planslag, boolean>>
+  /** Lagene der kartbildet uteble */
+  feil: Partial<Record<Feillag, boolean>>
   /** Det tegnforklaringene gjelder. Null til kartet har meldt fra. */
   kartutsnitt: Kartutsnitt | null
   /** Det tegnes eller redigeres, så tiltaksdelene kan ikke skjules */
@@ -44,6 +44,11 @@ export function LayerSection({ synlige, onVis, feil, kartutsnitt, tiltaksdelerL�
                 />
                 {navn}
               </label>
+              {lag === 'eiendomsgrenser' && synlige[lag] && feil[lag] && (
+                <p role="alert" className="text-xs text-destructive">
+                  Får ikke hentet eiendomsgrenser
+                </p>
+              )}
               {erPlanslag(lag) && synlige[lag] && (
                 <PlanDetails plan={lag} utsnitt={kartutsnitt} utenKartbilde={feil[lag] ?? false} />
               )}

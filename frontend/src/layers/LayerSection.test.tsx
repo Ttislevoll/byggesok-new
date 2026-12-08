@@ -1,8 +1,8 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { Fragment } from 'react'
 import { createMemoryRouter, RouterProvider } from 'react-router'
-import { afterEach, expect, test, vi } from 'vitest'
+import { afterEach, describe, expect, test, vi } from 'vitest'
 import App from '@/App'
 import type { Tiltaksdel } from '@/drawing/api'
 import type { MapContent } from '@/map/mapContent'
@@ -27,10 +27,10 @@ vi.mock('@/map/MapView', async () => {
             vis {bredde} m
           </button>
         ))}
-        {(['reguleringsplan', 'kommuneplan'] as const).map((plan) => (
-          <Fragment key={plan}>
-            <button onClick={() => kart.onPlanfeil(plan, true)}>{plan} feiler</button>
-            <button onClick={() => kart.onPlanfeil(plan, false)}>{plan} hentet</button>
+        {(['reguleringsplan', 'kommuneplan', 'eiendomsgrenser', 'bakgrunnskart'] as const).map((lag) => (
+          <Fragment key={lag}>
+            <button onClick={() => kart.onKartfeil(lag, true)}>{lag} feiler</button>
+            <button onClick={() => kart.onKartfeil(lag, false)}>{lag} hentet</button>
           </Fragment>
         ))}
         {kart.onVerktøy && (
@@ -402,4 +402,57 @@ test('et utsnitt man forlot halvveis, venter på begge bildene når man kommer t
   hent('kommuneplan 1000', 'treff')
 
   expect(vist()).toEqual([])
+})
+
+describe('feilstripen i kartet', () => {
+  const stripe = () => within(screen.getByRole('main')).queryByRole('alert')
+
+  test('får kartet ikke hentet eiendomsgrensene, sier stripen i kartet og raden for laget fra', async () => {
+    vis()
+    await rad()
+
+    trykk('eiendomsgrenser feiler')
+
+    expect(stripe()!.textContent).toContain('Får ikke hentet eiendomsgrenser')
+    expect(within(bryter('Eiendomsgrenser').closest('li')!).getByText('Får ikke hentet eiendomsgrenser')).toBeTruthy()
+
+    trykk('eiendomsgrenser hentet')
+    expect(stripe()).toBeNull()
+    expect(screen.queryByText(/Får ikke hentet/)).toBeNull()
+  })
+
+  test('bakgrunnskartet og eiendomsgrensene deler stripen', async () => {
+    vis()
+    await rad()
+
+    trykk('bakgrunnskart feiler')
+    expect(stripe()!.textContent).toContain('Får ikke hentet bakgrunnskartet')
+    trykk('eiendomsgrenser feiler')
+    expect(stripe()!.textContent).toContain('Får ikke hentet bakgrunnskartet')
+    expect(stripe()!.textContent).toContain('Får ikke hentet eiendomsgrenser')
+
+    trykk('bakgrunnskart hentet')
+    expect(stripe()!.textContent).not.toContain('bakgrunnskartet')
+  })
+
+  test('skjulte eiendomsgrenser gir ingen feilmelding', async () => {
+    vis()
+    await rad()
+    trykk('eiendomsgrenser feiler')
+
+    slå('Eiendomsgrenser')
+
+    expect(stripe()).toBeNull()
+    expect(screen.queryByText(/Får ikke hentet/)).toBeNull()
+  })
+
+  test('planlagene sier fra i raden sin, ikke i stripen', async () => {
+    vis()
+    await rad()
+    slå('Kommuneplan')
+
+    trykk('kommuneplan feiler')
+
+    expect(stripe()).toBeNull()
+  })
 })

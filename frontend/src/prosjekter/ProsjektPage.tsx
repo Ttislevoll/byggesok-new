@@ -1,9 +1,11 @@
 import { useQuery } from '@tanstack/react-query'
 import { Fragment, useCallback, useState, type ReactNode } from 'react'
 import { useNavigate, useParams } from 'react-router'
+import { AnalyzeTiltak } from '@/analysis/AnalyzeTiltak'
 import { Tiltaksdeler } from '@/drawing/Tiltaksdeler'
 import { ProsjektEiendommer } from '@/eiendom/ProsjektEiendommer'
 import { LayerSection } from '@/layers/LayerSection'
+import { MapNotice } from '@/layers/MapNotice'
 import { useLayerVisibility } from '@/layers/useLayerVisibility'
 import { PlanProposals } from '@/plans/PlanProposals'
 import { hentProsjekter } from './api'
@@ -27,6 +29,7 @@ function DrawingAndLayers({ prosjektId, children }: { prosjektId: string; childr
         kartutsnitt={kartutsnitt}
         tiltaksdelerLåst={arbeider}
       />
+      <MapNotice synlige={synlige} feil={feil} />
     </>
   )
 }
@@ -52,6 +55,7 @@ export function ProsjektPage() {
           <PlanProposals prosjektId={prosjekt.id} harEiendommer={prosjekt.eiendommer.length > 0} />
         </DrawingAndLayers>
         <StartExtent prosjektId={prosjekt.id} />
+        <AnalyzeTiltak />
       </Fragment>
     )
   }

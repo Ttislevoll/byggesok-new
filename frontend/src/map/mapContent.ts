@@ -14,10 +14,13 @@ export type Kartlag = Planslag | 'eiendomsgrenser' | 'eiendommer' | 'tiltaksdele
 
 export type Synlighet = Record<Kartlag, boolean>
 
+/** Lagene kartet kan mangle bilder til. Bakgrunnskartet kan ikke slås av. */
+export type Feillag = Planslag | 'eiendomsgrenser' | 'bakgrunnskart'
+
 export type MapContent = {
   synlige: Synlighet
-  /** Kartet melder fra når et planlag uteblir, og når det kommer igjen */
-  onPlanfeil: (plan: Planslag, feilet: boolean) => void
+  /** Kartet melder fra når bildene til et lag uteblir, og når de kommer igjen */
+  onKartfeil: (lag: Feillag, feilet: boolean) => void
   /** Kartet melder fra om hva det viser, med en gang og når det har flyttet seg */
   onKartutsnitt: (utsnitt: Kartutsnitt) => void
   lagrede: MapEiendom[]
@@ -63,7 +66,7 @@ export type MapContent = {
 export const ingenting: MapContent = {
   // Utgangsstillingen for kartlagene
   synlige: { kommuneplan: false, reguleringsplan: false, eiendomsgrenser: true, eiendommer: true, tiltaksdeler: true },
-  onPlanfeil: () => {},
+  onKartfeil: () => {},
   onKartutsnitt: () => {},
   lagrede: [],
   forhåndsvisning: [],
@@ -99,6 +102,9 @@ export const RightColumnContext = createContext<HTMLElement | null>(null)
 
 /** Elementet øverst til venstre på kartet, der siden kan legge søket */
 export const MapSearchContext = createContext<HTMLElement | null>(null)
+
+/** Elementet øverst i midten av kartet, der siden kan si fra om feil */
+export const MapNoticeContext = createContext<HTMLElement | null>(null)
 
 /**
  * Siden bestemmer hva kartet viser. Flere kan bidra, med hver sine felter.

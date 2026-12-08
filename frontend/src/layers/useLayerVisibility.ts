@@ -1,24 +1,23 @@
 import { useCallback, useMemo, useState } from 'react'
-import { ingenting, useMapContent, type Kartlag } from '@/map/mapContent'
+import { ingenting, useMapContent, type Feillag, type Kartlag } from '@/map/mapContent'
 import type { Kartutsnitt } from '@/map/mapSetup'
-import type { Planslag } from '@/plans/kinds'
 
 /**
- * Hvilke kartlag som vises, hvilke planlag kartet ikke får hentet, og utsnittet tegnforklaringene gjelder.
+ * Hvilke kartlag som vises, hvilke lag kartet ikke får hentet, og utsnittet tegnforklaringene gjelder.
  * Lagres ikke: neste visning av prosjektet starter fra utgangsstillingen.
  */
 export function useLayerVisibility() {
   const [synlige, setSynlige] = useState(ingenting.synlige)
-  const [feil, setFeil] = useState<Partial<Record<Planslag, boolean>>>({})
+  const [feil, setFeil] = useState<Partial<Record<Feillag, boolean>>>({})
   const visLag = useCallback((lag: Kartlag, synlig: boolean) => {
     setSynlige((forrige) => (forrige[lag] === synlig ? forrige : { ...forrige, [lag]: synlig }))
   }, [])
-  const onPlanfeil = useCallback((plan: Planslag, feilet: boolean) => {
-    setFeil((forrige) => (forrige[plan] === feilet ? forrige : { ...forrige, [plan]: feilet }))
+  const onKartfeil = useCallback((lag: Feillag, feilet: boolean) => {
+    setFeil((forrige) => (forrige[lag] === feilet ? forrige : { ...forrige, [lag]: feilet }))
   }, [])
   const [kartutsnitt, setKartutsnitt] = useState<Kartutsnitt | null>(null)
   useMapContent(
-    useMemo(() => ({ synlige, onPlanfeil, onKartutsnitt: setKartutsnitt }), [synlige, onPlanfeil]),
+    useMemo(() => ({ synlige, onKartfeil, onKartutsnitt: setKartutsnitt }), [synlige, onKartfeil]),
   )
   return { synlige, visLag, feil, kartutsnitt }
 }
