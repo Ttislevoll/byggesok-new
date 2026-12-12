@@ -379,6 +379,15 @@ Planlagt etter milepæl 1. Trinnene står i tabellen til slutt.
 | 15 | **Plansjekker**: arealformål, hensynssoner og bestemmelsesområder fra DiBK | Et kjent sted på Askøy gir riktig arealformål, og «ingen funn» er merket «ikke kontrollert fullt ut» |
 | 16 | **Neste skive**: vassdrag, veg, kulturminner, forurenset grunn, naturmangfold, jord, høyspent og bygninger | Planlegges på nytt når trinn 12–15 er ferdige |
 
+### Oppgaver for trinn 12
+
+| # | Oppgave | Blokkert av | Ferdig når |
+|---|---|---|---|
+| 12.1 | **Analyse med nabogrense** | Ingen | «Analyser tiltak» kjører sjekkene parallelt i backend, med tidsgrense per sjekk og status ok, feil eller ikke kontrollert. Nabogrense måler avstand fra hver tiltaksdel til kanten av teigkopiene den berører, eller sier at den ligger utenfor, med kildens nøyaktighetsklasse i klartekst. Funnene står i høyre kolonne per tiltaksdel med merkelapp, kilde og hentedato, og et klikk velger tiltaksdelen. Meldingen fra trinn 11 er borte. Resultatet lagres ikke. Testet automatisk. |
+| 12.2 | **Lagre siste analyse** | 12.1 | Siste analyse lagres per prosjekt med funnene strukturert (tiltaksdel, merkelapp, kilde, hentedato, rå verdi), vises når prosjektet åpnes igjen og overskrives av neste. Eldre analyser lagres ikke. |
+| 12.3 | **«Utdatert» etter endringer** | 12.2 | En lagret analyse vises med «Utdatert» når tiltaksdeler eller prosjektets eiendommer er endret, lagt til eller slettet siden. En ny analyse fjerner merkingen. |
+| 12.4 | **Feil, delvise svar og tomme prosjekter** | 12.1 | En sjekk som feiler eller går ut på tid, vises som «ikke kontrollert» med årsak uten å stoppe resten. Prosjekt uten tiltaksdeler eller teigkopi gir en tydelig melding. En tiltaksdel utenfor prosjektets eiendommer analyseres likevel, med den eksisterende advarselen. Testet automatisk og prøvd for hånd ved å gjøre en kilde utilgjengelig. |
+
 ### Ønsker for analysen (milepæl 2)
 
 - «Analyser tiltak» gjelder hele prosjektet og sjekker alle tiltaksdelene mot kartlag som skred, radon og sjø.
