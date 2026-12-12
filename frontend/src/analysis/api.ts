@@ -17,7 +17,15 @@ export type Sjekkstatus = 'ok' | 'feil' | 'ikke kontrollert'
 
 export type Sjekkresultat = { id: string; navn: string; status: Sjekkstatus; årsak: string | null }
 
-export type Analyse = { utført: string; sjekker: Sjekkresultat[]; funn: Funn[] }
+export type Analyse = {
+  utført: string
+  sjekker: Sjekkresultat[]
+  funn: Funn[]
+  /** Tiltaksdeler eller eiendommer er endret, lagt til eller slettet siden analysen ble kjørt */
+  utdatert: boolean
+}
+
+export const sisteAnalyseKey = (prosjektId: string) => ['analyse', prosjektId]
 
 /** Kjører alle sjekkene i backend. Resultatet lagres som prosjektets siste analyse. */
 export const kjørAnalyse = async (prosjektId: string): Promise<Analyse> =>

@@ -100,6 +100,10 @@ namespace Byggesok.Api.Database.Migrations
                     b.Property<Guid>("ProsjektId")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("Grunnlagsavtrykk")
+                        .IsRequired()
+                        .HasColumnType("text");
+
                     b.Property<DateTimeOffset>("Utført")
                         .HasColumnType("timestamp with time zone");
 

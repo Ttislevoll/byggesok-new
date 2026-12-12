@@ -30,7 +30,7 @@ public record Sjekkresultat(
     [property: JsonConverter(typeof(JsonStringEnumConverter<Sjekkstatus>))] Sjekkstatus Status,
     string? Årsak);
 
-public record Analyse(DateTimeOffset Utført, IReadOnlyList<Sjekkresultat> Sjekker, IReadOnlyList<Funn> Funn);
+public record Analyse(DateTimeOffset Utført, IReadOnlyList<Sjekkresultat> Sjekker, IReadOnlyList<Funn> Funn, bool Utdatert = false);
 
 /// <summary>Det sjekkene får å jobbe med.</summary>
 public record AnalyseGrunnlag(IReadOnlyList<Tiltaksdel> Tiltaksdeler, IReadOnlyList<Teigkopi> Teigkopier);

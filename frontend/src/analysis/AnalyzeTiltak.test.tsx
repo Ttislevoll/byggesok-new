@@ -68,7 +68,7 @@ function vis(
 }
 
 function analyse(delta: Partial<Analyse> = {}): Analyse {
-  return { utført: '2026-11-27T12:00:00Z', sjekker: [nabogrenseOk], funn: [], ...delta }
+  return { utført: '2026-11-27T12:00:00Z', sjekker: [nabogrenseOk], funn: [], utdatert: false, ...delta }
 }
 
 const analyser = async () => fireEvent.click(await screen.findByRole('button', { name: 'Analyser tiltak' }))
@@ -202,4 +202,24 @@ test('et prosjekt uten teigkopier sier det tydelig, og tiltaksdelene vises likev
   const funnene = await screen.findByRole('region', { name: 'Funn' })
   within(funnene).getByText('Nabogrense: ikke kontrollert. Prosjektet har ingen teigkopier')
   within(funnene).getByRole('group', { name: 'Mur 1' })
+})
+
+test('en utdatert analyse vises med «Utdatert», og en ny analyse fjerner merkingen', async () => {
+  vis([del('t1', 'Mur 1')], undefined, analyse({ utdatert: true, funn: [funn('t1', 'Mur 1', '2,3 m til nabogrensen.')] }))
+
+  const funnene = await screen.findByRole('region', { name: 'Funn' })
+  within(funnene).getByText(/^Utdatert/)
+  within(funnene).getByText('2,3 m til nabogrensen.')
+
+  await analyser()
+
+  await waitFor(() => expect(within(screen.getByRole('region', { name: 'Funn' })).queryByText(/^Utdatert/)).toBeNull())
+})
+
+test('en analyse som ikke er utdatert, vises uten «Utdatert»', async () => {
+  vis([del('t1', 'Mur 1')], undefined, analyse())
+
+  const funnene = await screen.findByRole('region', { name: 'Funn' })
+
+  expect(within(funnene).queryByText(/^Utdatert/)).toBeNull()
 })
