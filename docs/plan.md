@@ -4,6 +4,8 @@ Kravene står i [desc.md](../desc.md), begrepene i [GLOSSARY.md](../GLOSSARY.md)
 
 ## Milepæl 1
 
+**Status: ferdig.** Trinn 1–11 er gjennomført (trinn 5 er utsatt med vilje), testene er grønne, og feilstripen er prøvd for hånd.
+
 En fungerende webapp med kart, eiendomssøk, tegneverktøy, beregning og prosjektlagring i hele Norge, med mur som første tiltakstype for analyse og rapport. Askøy (4627) er første kommune med plandokumenter.
 
 ### Avgrensning
