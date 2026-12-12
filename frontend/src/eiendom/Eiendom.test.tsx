@@ -58,6 +58,7 @@ function vis(
   vi.stubGlobal('fetch', async (url: string, valg: RequestInit = {}) => {
     const metode = valg.method ?? 'GET'
     kall.push({ metode, url, innhold: valg.body && JSON.parse(valg.body as string) })
+    if (url.endsWith('/analyse')) return new Response(null, { status: 204 })
     if (url === '/api/status') return Response.json({ database: true, postgisVersjon: '3.4.2' })
     // Tiltaksdelen går utenfor teigen, så den merkes når prosjektet har en eiendom
     if (url.endsWith('/tiltaksdeler'))

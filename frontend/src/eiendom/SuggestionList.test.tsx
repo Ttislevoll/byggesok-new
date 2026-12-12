@@ -89,6 +89,7 @@ function vis({ svar = () => liste(), kommunenummer = null, leggTilSvikter = fals
       } else if (kall.some((k) => k.metode === 'PUT')) await delerVenter
       return Response.json(metode === 'PUT' ? deler[0] : deler)
     }
+    if (url.endsWith('/analyse')) return new Response(null, { status: 204 })
     return Response.json([])
   })
 

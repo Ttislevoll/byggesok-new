@@ -1,10 +1,10 @@
-import { useMutation, useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useContext } from 'react'
 import { createPortal } from 'react-dom'
 import { Button } from '@/components/ui/button'
 import { tiltaksdelvalg } from '@/drawing/queries'
 import { RightColumnContext } from '@/map/mapContent'
-import { kjørAnalyse } from './api'
+import { hentSisteAnalyse, kjørAnalyse } from './api'
 
 const dato = new Intl.DateTimeFormat('nb-NO', { dateStyle: 'long' })
 
@@ -16,15 +16,21 @@ type Props = {
 
 /**
  * Nederst i høyre kolonne: knappen som kjører alle sjekkene i backend, og funnene over den.
- * Resultatet lagres ikke og står til man forlater prosjektet.
+ * Siste analyse lagres i backend og vises når prosjektet åpnes igjen.
  */
 export function AnalyzeTiltak({ prosjektId, onVelg }: Props) {
   const høyre = useContext(RightColumnContext)
   const deler = useQuery(tiltaksdelvalg(prosjektId)).data ?? []
-  const analyse = useMutation({ mutationFn: () => kjørAnalyse(prosjektId) })
+  const klient = useQueryClient()
+  const sisteKey = ['analyse', prosjektId]
+  const siste = useQuery({ queryKey: sisteKey, queryFn: () => hentSisteAnalyse(prosjektId) })
+  const analyse = useMutation({
+    mutationFn: () => kjørAnalyse(prosjektId),
+    onSuccess: (ny) => klient.setQueryData(sisteKey, ny),
+  })
   if (!høyre) return null
 
-  const resultat = analyse.data
+  const resultat = siste.data
   const ikkeOk = resultat?.sjekker.filter((s) => s.status !== 'ok') ?? []
   return (
     <>

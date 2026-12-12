@@ -153,6 +153,65 @@ public class AnalysisTests(TestApp app) : IClassFixture<TestApp>
                 .Where(s => s.StartsWith('s')).Order());
     }
 
+    [Fact]
+    public async Task Siste_analyse_lagres_per_prosjekt_og_kan_hentes_igjen_etter_omstart()
+    {
+        var klient = app.CreateClient();
+        var prosjekt = await NyttProsjekt(klient);
+        await LeggTilEiendom(klient, prosjekt, bnr: 900);
+        await Tegn(klient, prosjekt, EnMeterFraGrensen, "Mur 1");
+        var utført = await Analyser(klient, prosjekt);
+
+        await using var etterOmstart = app.WithWebHostBuilder(_ => { });
+        var svar = await etterOmstart.CreateClient().GetAsync($"/api/prosjekter/{prosjekt}/analyse");
+
+        svar.EnsureSuccessStatusCode();
+        var lagret = await svar.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(utført.GetRawText(), lagret.GetRawText());
+        var funn = Assert.Single(lagret.GetProperty("funn").EnumerateArray());
+        Assert.Equal("verifisert faktum", funn.GetProperty("merkelapp").GetString());
+        Assert.Equal(1.0, funn.GetProperty("råVerdi").GetDouble(), 2);
+    }
+
+    [Fact]
+    public async Task Ny_analyse_overskriver_den_forrige()
+    {
+        var klient = app.CreateClient();
+        var prosjekt = await NyttProsjekt(klient);
+        await LeggTilEiendom(klient, prosjekt, bnr: 900);
+        await Tegn(klient, prosjekt, EnMeterFraGrensen, "Mur 1");
+        await Analyser(klient, prosjekt);
+        await Tegn(klient, prosjekt, Utenfor, "Garasje");
+        var andre = await Analyser(klient, prosjekt);
+
+        var lagret = await klient.GetFromJsonAsync<JsonElement>($"/api/prosjekter/{prosjekt}/analyse");
+
+        Assert.Equal(2, lagret.GetProperty("funn").GetArrayLength());
+        Assert.Equal(andre.GetRawText(), lagret.GetRawText());
+    }
+
+    [Fact]
+    public async Task Prosjekt_uten_analyse_gir_204_og_ukjent_prosjekt_404()
+    {
+        var klient = app.CreateClient();
+        var prosjekt = await NyttProsjekt(klient);
+
+        Assert.Equal(System.Net.HttpStatusCode.NoContent, (await klient.GetAsync($"/api/prosjekter/{prosjekt}/analyse")).StatusCode);
+        Assert.Equal(System.Net.HttpStatusCode.NotFound, (await klient.GetAsync($"/api/prosjekter/{Guid.NewGuid()}/analyse")).StatusCode);
+    }
+
+    [Fact]
+    public async Task Sletter_man_prosjektet_forsvinner_analysen_med_det()
+    {
+        var klient = app.CreateClient();
+        var prosjekt = await NyttProsjekt(klient);
+        await Analyser(klient, prosjekt);
+
+        (await klient.DeleteAsync($"/api/prosjekter/{prosjekt}")).EnsureSuccessStatusCode();
+
+        Assert.Equal(System.Net.HttpStatusCode.NotFound, (await klient.GetAsync($"/api/prosjekter/{prosjekt}/analyse")).StatusCode);
+    }
+
     private class TestSjekk(string id, Func<AnalyseGrunnlag, Task<IReadOnlyList<Funn>>> kjør) : IAnalysisCheck
     {
         public string Id => id;

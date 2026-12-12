@@ -84,6 +84,7 @@ function vis() {
     if (url === '/api/status') return Response.json({ database: true, postgisVersjon: '3.4.2' })
     if (url === '/api/prosjekter') return Response.json([prosjekt('1', 'Mur mot veien'), prosjekt('2', 'Garasjen')])
     if (url.endsWith('/tiltaksdeler')) return Response.json([mur])
+    if (url.endsWith('/analyse')) return new Response(null, { status: 204 })
     return Response.json([])
   })
   const klient = new QueryClient({ defaultOptions: { queries: { retry: false } } })

@@ -19,6 +19,12 @@ export type Sjekkresultat = { id: string; navn: string; status: Sjekkstatus; år
 
 export type Analyse = { utført: string; sjekker: Sjekkresultat[]; funn: Funn[] }
 
-/** Kjører alle sjekkene i backend. Resultatet lagres ikke. */
+/** Kjører alle sjekkene i backend. Resultatet lagres som prosjektets siste analyse. */
 export const kjørAnalyse = async (prosjektId: string): Promise<Analyse> =>
   (await kall(`/api/prosjekter/${prosjektId}/analyse`, 'POST')).json()
+
+/** Prosjektets siste lagrede analyse, eller null når det ikke er analysert ennå */
+export const hentSisteAnalyse = async (prosjektId: string): Promise<Analyse | null> => {
+  const svar = await kall(`/api/prosjekter/${prosjektId}/analyse`)
+  return svar.status === 204 ? null : svar.json()
+}
