@@ -223,3 +223,28 @@ test('en analyse som ikke er utdatert, vises uten «Utdatert»', async () => {
 
   expect(within(funnene).queryByText(/^Utdatert/)).toBeNull()
 })
+
+test('et prosjekt uten tiltaksdeler eller teigkopier sier det før man analyserer', async () => {
+  vis([])
+  await screen.findByText('Prosjektet har ingen tiltaksdeler å analysere. Tegn en tiltaksdel først.')
+  cleanup()
+
+  vis([del('t1', 'Mur 1')])
+  await screen.findByText('Prosjektet har ingen teigkopier å måle mot. Legg til en eiendom først.')
+})
+
+test('en feilet sjekk viser årsaken, og to funn med lik tekst får hver sin plass', async () => {
+  vis([del('t1', 'Mur 1')], () =>
+    Response.json(
+      analyse({
+        sjekker: [{ id: 'radon', navn: 'Radon', status: 'feil', årsak: 'Sjekken feilet: InvalidOperationException' }],
+        funn: [funn('t1', 'Mur 1', 'Lik tekst'), funn('t1', 'Mur 1', 'Lik tekst')],
+      }),
+    ),
+  )
+  await analyser()
+
+  const funnene = await screen.findByRole('region', { name: 'Funn' })
+  within(funnene).getByText('Radon: feil. Sjekken feilet: InvalidOperationException')
+  expect(within(funnene).getAllByText('Lik tekst')).toHaveLength(2)
+})

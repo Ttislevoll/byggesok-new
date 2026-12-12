@@ -64,7 +64,7 @@ public class AnalysisTests(TestApp app) : IClassFixture<TestApp>
 
         var funn = Assert.Single((await Analyser(klient, prosjekt)).GetProperty("funn").EnumerateArray());
 
-        Assert.Equal("Ligger utenfor teigkopiene i prosjektet.", funn.GetProperty("tekst").GetString());
+        Assert.Equal("Ligger utenfor teigkopiene i prosjektet. Kildens nøyaktighetsklasse: Gult.", funn.GetProperty("tekst").GetString());
         Assert.Equal(JsonValueKind.Null, funn.GetProperty("råVerdi").ValueKind);
     }
 
@@ -122,7 +122,7 @@ public class AnalysisTests(TestApp app) : IClassFixture<TestApp>
                 s => $"{s.GetProperty("status").GetString()}|{s.GetProperty("årsak").GetString()}");
         Assert.Equal("ok|", status["nabogrense"]);
         Assert.Equal("ikke kontrollert|Sjekken brukte for lang tid", status["henger"]);
-        Assert.Equal("feil|Sjekken feilet", status["kaster"]);
+        Assert.Equal("feil|Sjekken feilet: InvalidOperationException", status["kaster"]);
         Assert.Equal("ikke kontrollert|Får ikke svar fra NVE", status["nede"]);
         Assert.Single(svar.GetProperty("funn").EnumerateArray());
     }
@@ -233,10 +233,30 @@ public class AnalysisTests(TestApp app) : IClassFixture<TestApp>
         await Analyser(klient, prosjekt);
         var id = await EnTiltaksdel(klient, prosjekt);
 
-        (await klient.PutAsJsonAsync($"/api/prosjekter/{prosjekt}/tiltaksdeler/{id}", new { navn = "Mur 1b" })).EnsureSuccessStatusCode();
+        (await klient.PutAsJsonAsync($"/api/prosjekter/{prosjekt}/tiltaksdeler/{id}",
+            new { navn = "Mur 1", geometri = JsonDocument.Parse(Utenfor).RootElement })).EnsureSuccessStatusCode();
 
         Assert.True((await Hent(klient, prosjekt)).GetProperty("utdatert").GetBoolean());
         await Analyser(klient, prosjekt);
+        Assert.False((await Hent(klient, prosjekt)).GetProperty("utdatert").GetBoolean());
+    }
+
+    [Fact]
+    public async Task Omdøpt_tiltaksdel_og_ny_henting_av_samme_teig_gjør_ikke_analysen_utdatert()
+    {
+        var klient = app.CreateClient();
+        var prosjekt = await NyttProsjekt(klient);
+        await LeggTilEiendom(klient, prosjekt, bnr: 900);
+        await Tegn(klient, prosjekt, EnMeterFraGrensen, "Mur 1");
+        await Analyser(klient, prosjekt);
+
+        var id = await EnTiltaksdel(klient, prosjekt);
+        (await klient.PutAsJsonAsync($"/api/prosjekter/{prosjekt}/tiltaksdeler/{id}", new { navn = "Mur 1b" })).EnsureSuccessStatusCode();
+        var eiendom = (await klient.GetFromJsonAsync<JsonElement>($"/api/prosjekter/{prosjekt}/eiendommer"))
+            .EnumerateArray().First().GetProperty("id").GetString();
+        (await klient.DeleteAsync($"/api/prosjekter/{prosjekt}/eiendommer/{eiendom}")).EnsureSuccessStatusCode();
+        await LeggTilEiendom(klient, prosjekt, bnr: 900);
+
         Assert.False((await Hent(klient, prosjekt)).GetProperty("utdatert").GetBoolean());
     }
 

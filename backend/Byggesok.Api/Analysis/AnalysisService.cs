@@ -32,11 +32,7 @@ public class AnalysisService(IEnumerable<IAnalysisCheck> sjekker, IConfiguration
             if (ferdig != arbeid) throw new OperationCanceledException(frist.Token);
             return (new Sjekkresultat(sjekk.Id, sjekk.Navn, Sjekkstatus.Ok, null), await arbeid);
         }
-        catch (SjekkIkkeMuligException e)
-        {
-            return Uten(Sjekkstatus.IkkeKontrollert, e.Message);
-        }
-        catch (SourceUnavailableException e)
+        catch (Exception e) when (e is SjekkIkkeMuligException or SourceUnavailableException)
         {
             return Uten(Sjekkstatus.IkkeKontrollert, e.Message);
         }
@@ -46,7 +42,8 @@ public class AnalysisService(IEnumerable<IAnalysisCheck> sjekker, IConfiguration
         }
         catch (Exception e) when (e is not OperationCanceledException)
         {
-            return Uten(Sjekkstatus.Feil, "Sjekken feilet");
+            // Bare typen, så verken meldingen eller stacktrace lekker til brukeren
+            return Uten(Sjekkstatus.Feil, $"Sjekken feilet: {e.GetType().Name}");
         }
     }
 }

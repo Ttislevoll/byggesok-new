@@ -1,3 +1,9 @@
+using System.Security.Cryptography;
+using System.Text;
+using Byggesok.Api.Eiendom;
+using Byggesok.Api.Prosjekter;
+using NetTopologySuite.IO;
+
 namespace Byggesok.Api.Analysis;
 
 /// <summary>Den siste analysen for et prosjekt. Overskrives av neste, eldre lagres ikke.</summary>
@@ -10,6 +16,21 @@ public class SisteAnalyse
     public string Grunnlagsavtrykk { get; set; } = "";
     public List<LagretSjekk> Sjekker { get; set; } = [];
     public List<LagretFunn> Funn { get; set; } = [];
+
+    /// <summary>
+    /// Avtrykk av det en analyse bygger på: tiltaksdelene (id og geometri) og teigkopiene (matrikkelenhet, geometri
+    /// og nøyaktighetsklasse). Nye, endrede og slettede gir et annet avtrykk. Navn, andre egenskaper, ny henting
+    /// av en uendret teig og prosjektets navn og beskrivelse teller ikke med.
+    /// </summary>
+    public static string Avtrykk(IEnumerable<Tiltaksdel> deler, IEnumerable<Teigkopi> teiger)
+    {
+        var skriver = new WKBWriter();
+        var tekst = string.Join('|',
+            deler.Select(d => $"t{d.Id}:{Convert.ToHexString(skriver.Write(d.Geometri))}").Order(StringComparer.Ordinal)
+                .Concat(teiger.Select(t =>
+                    $"e{t.LokalId}:{t.Nøyaktighetsklasse}:{Convert.ToHexString(skriver.Write(t.Geometri))}").Order(StringComparer.Ordinal)));
+        return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(tekst)));
+    }
 
     public static SisteAnalyse Fra(Guid prosjektId, Analyse analyse, string grunnlagsavtrykk) => new()
     {
