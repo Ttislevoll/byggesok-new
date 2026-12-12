@@ -331,6 +331,54 @@ Rekkefølgen er et forslag og planlegges på nytt før hver milepæl.
 | 5 | **Arbeidsliste og rapport** |
 | 6 | **Typespesifikke felter og flere kommuner** |
 
+### Avklaringer for milepæl 2
+
+Planlagt etter milepæl 1. Trinnene står i tabellen til slutt.
+
+**Omfang**
+
+- Første skive: naturfarer (skred, flom, kvikkleire), radon, sjø, nabogrense og plansjekker. Vassdrag, veg, kulturminner, forurenset grunn, naturmangfold, jord, høyspent og bygninger kommer i en senere skive.
+- Plansjekkene (arealformål, hensynssoner, byggegrenser) bruker DiBKs plantjenester (NAP WMS) som i trinn 10, med samme risiko. Du har fått beskjed om at DiBK ikke gir tillatelse. Er MVP-en vellykket, spør vi kommunene (Askøy først) om tilgang, og planlagene og forslagsvarselet byttes ut før andre tar appen i bruk.
+
+**Funn**
+
+- Et funn fastslår bare hva som er målt, for eksempel «Mur 1 ligger innenfor aktsomhetsområde for jordskred» eller «2,3 m til nabogrensen». Ingen nivåer som «kan kreve tillatelse», og ingen tolkning. Merkelappen er «verifisert faktum» for overlapp og avstand mot kildens geometri. «Automatisk regelkontroll» kommer først når et krav med terskel er avklart.
+- Hvert funn har kilde og hentedato. Funn gjelder tiltaksdeler, og berørte eiendommer er tilleggsopplysning. Er en tiltaksdel utenfor prosjektets eiendommer, vises den eksisterende advarselen, og analysen kjører likevel.
+- Punkt og linje sjekkes som den geometrien de er, uten buffer.
+- Sjø er avstand til Kartverkets kystlinje. Funnet sier bare «X m til sjø», og om 100-metersbeltet gjelder, vurderes ikke.
+- «Funn» brukes om analyseresultater og «treff» om søketreff.
+
+**Plansjekker**
+
+- DiBKs tjeneste gir bare GetFeatureInfo (hva ligger i et punkt), ikke geometri. Plansjekkene bruker prøvepunkter inne i og langs tiltaksdelen, som planforslagsvarselet.
+- Et funn som «Mur 1 ligger i arealformål Boligbebyggelse» er verifisert faktum. «Ingen funn» sier aldri at det ikke finnes noe, men at ingenting ble funnet i prøvene, og får merkelappen «ikke kontrollert fullt ut».
+- Avstand til byggegrense tas ikke med i første skive, fordi linjegeometrien ikke er tilgjengelig.
+
+**Kilder**
+
+- Foreløpig forslag: NVE for skred, flom og kvikkleire, NGU for radon og Kartverkets kystlinje for sjø. Hver oppgave begynner med å teste at tjenesten svarer for Askøy og at koordinatsystemet er riktig, og det står i «ferdig når».
+
+**Visning**
+
+- Funnene står som liste i høyre kolonne, gruppert per tiltaksdel, med merkelapp, kilde og hentedato. Et klikk velger tiltaksdelen. Kildens geometri tegnes ikke i kartet i første skive.
+- Meldingen «Analyse er ikke tilgjengelig ennå» fra trinn 11 går bort. En utdatert analyse vises med «Utdatert».
+- Ingen rapport, eksport eller utskrift før milepæl 5. Funnene lagres strukturert (tiltaksdel, merkelapp, kilde, hentedato, rå verdi) så milepæl 4 og 5 kan bruke dem.
+
+**Kjøring og lagring**
+
+- Ett kall fra «Analyser tiltak» kjører alle sjekkene parallelt i backend, med tidsgrense per kilde. Hver sjekk får status ok, feil eller ikke kontrollert, så en kilde som er nede stopper ikke resten. Ingen kø eller bakgrunnsjobb.
+- Siste analyse lagres per prosjekt med kilde og hentedato per funn, og merkes «Utdatert» når tiltaksdeler eller eiendommer endres. Eldre analyser lagres ikke.
+
+### Trinn i milepæl 2
+
+| # | Trinn | Ferdig når |
+|---|---|---|
+| 12 | **Analysemotor og nabogrense**: «Analyser tiltak» kjører sjekkene parallelt, funnliste per tiltaksdel, lagring, «Utdatert», og nabogrense som første sjekk (bruker teigkopiene) | Funn vises og lagres, overlever omstart, merkes «Utdatert» etter endringer, og en kilde som er nede gir «ikke kontrollert» uten å stoppe resten |
+| 13 | **Naturfarer**: skred, flom og kvikkleire fra NVE | Kjente steder på Askøy gir riktig funn, sammenlignet for hånd med kildens eget kart |
+| 14 | **Radon og sjø** | Samme som trinn 13, og avstand til sjø er sammenlignet med målt avstand i kartet |
+| 15 | **Plansjekker**: arealformål, hensynssoner og bestemmelsesområder fra DiBK | Et kjent sted på Askøy gir riktig arealformål, og «ingen funn» er merket «ikke kontrollert fullt ut» |
+| 16 | **Neste skive**: vassdrag, veg, kulturminner, forurenset grunn, naturmangfold, jord, høyspent og bygninger | Planlegges på nytt når trinn 12–15 er ferdige |
+
 ### Ønsker for analysen (milepæl 2)
 
 - «Analyser tiltak» gjelder hele prosjektet og sjekker alle tiltaksdelene mot kartlag som skred, radon og sjø.
@@ -359,8 +407,5 @@ AI tolker og forklarer. Den lager ikke geografiske eller juridiske fakta.
 - Har vi lov til å bruke DiBKs plantjenester uten å være part i Norge digitalt, og hvordan får milepæl 2 tilgang til planenes geometri og egenskaper? Må avklares med DiBK før andre tar appen i bruk.
 - Hvordan få lovlig tilgang til Askøys plandokumenter automatisk (Norkart eller kommunen)? Ingen skraping.
 - Hvilke krav og grenseverdier gjelder for mur? Må komme fra deg eller en fagperson. Se `docs/sjekker-apne-punkter.md` i `byggesok-old`.
-- Analysen: heter resultatene «treff» eller «funn»? Planen bruker «funn», og «treff» brukes om søketreff.
-- Analysen: betyr «sjøgrense» avstand til sjø (100-metersbeltet) eller marin grense fra NGU?
-- Analysen: hvordan skal eiendommene være med? Funn på tiltaksdelene med berørte eiendommer som tilleggsopplysning, egne sjekker av teigene, eller krav om at alle berørte eiendommer er lagt til?
 - Hvilken språkmodell og leverandør skal agentene bruke?
 - Hvordan skal appen driftes, og trengs innlogging?

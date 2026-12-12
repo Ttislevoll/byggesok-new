@@ -63,3 +63,10 @@ Kommunens vedtatte overordnede arealplan: kommuneplanens arealdel og kommunedelp
 
 **Planforslag**:
 En reguleringsplan eller kommuneplan som er foreslått, men ikke vedtatt. Aldri det samme som en gjeldende plan.
+
+**Analyse**:
+Det «Analyser tiltak» gjør: kontrollerer alle tiltaksdelene i et prosjekt mot kartkilder og samler resultatet som funn. Startes bare av brukeren, aldri automatisk.
+
+**Funn**:
+Et resultat av analysen om én tiltaksdel, for eksempel overlapp med et område eller en avstand. Fastslår hva som er målt mot kilden, uten tolkning, og har kilde og hentedato. Aldri det samme som et søketreff.
+_Avoid_: Treff (brukes om søk), avvik, konflikt
