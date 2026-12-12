@@ -37,6 +37,9 @@ export function AnalyzeTiltak({ prosjektId, onVelg }: Props) {
                 {`${s.navn}: ${s.status}.${s.årsak ? ` ${s.årsak}` : ''}`}
               </p>
             ))}
+            {deler.length === 0 && (
+              <p className="text-muted-foreground">Prosjektet har ingen tiltaksdeler å analysere. Tegn en tiltaksdel først.</p>
+            )}
             {deler.map((del) => {
               const funn = resultat.funn.filter((f) => f.tiltaksdelId === del.id)
               return (
