@@ -84,6 +84,20 @@ public class AnalysisTests(TestApp app) : IClassFixture<TestApp>
     }
 
     [Fact]
+    public async Task Et_prosjekt_uten_tiltaksdeler_gir_ingen_funn_og_ingen_feil()
+    {
+        var klient = app.CreateClient();
+        var prosjekt = await NyttProsjekt(klient);
+        await LeggTilEiendom(klient, prosjekt, bnr: 900);
+
+        var svar = await Analyser(klient, prosjekt);
+
+        Assert.Empty(svar.GetProperty("funn").EnumerateArray());
+        Assert.All(svar.GetProperty("sjekker").EnumerateArray(),
+            s => Assert.Equal("ok", s.GetProperty("status").GetString()));
+    }
+
+    [Fact]
     public async Task En_sjekk_som_henger_eller_feiler_stopper_ikke_resten()
     {
         await using var medFeilsjekker = app.WithWebHostBuilder(b =>
