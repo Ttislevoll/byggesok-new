@@ -3,6 +3,7 @@ import { useContext } from 'react'
 import { createPortal } from 'react-dom'
 import { Button } from '@/components/ui/button'
 import { tiltaksdelvalg } from '@/drawing/queries'
+import { eiendomsvalg } from '@/eiendom/queries'
 import { RightColumnContext } from '@/map/mapContent'
 import { hentSisteAnalyse, kjørAnalyse, sisteAnalyseKey } from './api'
 
@@ -20,7 +21,10 @@ type Props = {
  */
 export function AnalyzeTiltak({ prosjektId, onVelg }: Props) {
   const høyre = useContext(RightColumnContext)
-  const deler = useQuery(tiltaksdelvalg(prosjektId)).data ?? []
+  const delerSpørring = useQuery(tiltaksdelvalg(prosjektId))
+  const deler = delerSpørring.data ?? []
+  const tiltaksdelerHentet = delerSpørring.isSuccess
+  const eiendommer = useQuery(eiendomsvalg(prosjektId))
   const klient = useQueryClient()
   const sisteKey = sisteAnalyseKey(prosjektId)
   const siste = useQuery({ queryKey: sisteKey, queryFn: () => hentSisteAnalyse(prosjektId) })
@@ -31,6 +35,15 @@ export function AnalyzeTiltak({ prosjektId, onVelg }: Props) {
   if (!høyre) return null
 
   const resultat = siste.data
+  // Forhåndsvarsel: sier fra før man trykker, så man slipper å kjøre en analyse som ikke kan gi noe
+  const forhåndsvarsel =
+    resultat || !siste.isSuccess || !tiltaksdelerHentet
+      ? null
+      : deler.length === 0
+        ? 'Prosjektet har ingen tiltaksdeler å analysere. Tegn en tiltaksdel først.'
+        : eiendommer.isSuccess && !eiendommer.data.some((e) => e.teiger.length > 0)
+          ? 'Prosjektet har ingen teigkopier å måle mot. Legg til en eiendom først.'
+          : null
   const ikkeOk = resultat?.sjekker.filter((s) => s.status !== 'ok') ?? []
   return (
     <>
@@ -64,8 +77,8 @@ export function AnalyzeTiltak({ prosjektId, onVelg }: Props) {
                   </button>
                   {funn.length === 0 && <p className="text-muted-foreground">Ingen funn</p>}
                   <ul className="flex flex-col gap-1">
-                    {funn.map((f) => (
-                      <li key={`${f.sjekk}-${f.tekst}`} className="rounded-md border bg-background px-2 py-1 break-words">
+                    {funn.map((f, i) => (
+                      <li key={`${f.sjekk}-${i}`} className="rounded-md border bg-background px-2 py-1 break-words">
                         <p>{f.tekst}</p>
                         <p className="text-xs">{f.merkelapp}</p>
                         <p className="text-xs text-muted-foreground">
@@ -83,6 +96,7 @@ export function AnalyzeTiltak({ prosjektId, onVelg }: Props) {
       )}
       {createPortal(
         <section aria-label="Analyse" className="sticky bottom-0 mt-auto flex flex-col gap-2 bg-neutral-200 pt-2 text-sm">
+          {forhåndsvarsel && <p role="status" className="text-muted-foreground">{forhåndsvarsel}</p>}
           {analyse.isPending && <p role="status">Analyserer …</p>}
           {analyse.isError && (
             <p role="alert" className="text-destructive">

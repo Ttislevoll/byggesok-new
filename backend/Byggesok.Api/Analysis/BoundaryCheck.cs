@@ -29,11 +29,12 @@ public class BoundaryCheck : IAnalysisCheck
             .Where(t => t.Geometri.Distance(del.Geometri) <= BoundaryTolerance.Meter)
             .ToList();
         if (berørte.Count == 0)
-            return Lag(del, "Ligger utenfor teigkopiene i prosjektet.", null, teigkopier.Min(t => t.Hentet));
+            return Lag(del, $"Ligger utenfor teigkopiene i prosjektet. Kildens nøyaktighetsklasse: {Klasser(teigkopier)}.",
+                null, teigkopier.Min(t => t.Hentet));
 
         // Naboteiger i prosjektet regnes under ett, så grensen mellom dem teller ikke
         var kant = UnaryUnionOp.Union(berørte.Select(t => (Geometry)t.Geometri).ToList()).Boundary;
-        var klasser = string.Join(", ", berørte.Select(t => t.Nøyaktighetsklasse ?? "ikke oppgitt").Distinct());
+        var klasser = Klasser(berørte);
         var hentet = berørte.Min(t => t.Hentet);
 
         if (kant.Distance(del.Geometri) <= BoundaryTolerance.Meter)
@@ -45,12 +46,17 @@ public class BoundaryCheck : IAnalysisCheck
         return Lag(del, $"{avstand} m til nabogrensen. Kildens nøyaktighetsklasse: {klasser}.", meter, hentet);
     }
 
+    private static string Klasser(IEnumerable<Teigkopi> teiger) =>
+        string.Join(", ", teiger.Select(t => t.Nøyaktighetsklasse ?? "ikke oppgitt").Distinct());
+
     private static Funn Lag(Tiltaksdel del, string tekst, double? råVerdi, DateTimeOffset hentet) =>
         new(del.Id, del.Navn, "nabogrense", Merkelapp.VerifisertFaktum, tekst, Kilde, hentet, råVerdi);
 
     /// <summary>
     /// Rutenettavstanden i UTM 32 regnet om til avstand på ellipsoiden (ADR 0001),
-    /// med skalafaktoren ved gitt østkoordinat.
+    /// med skalafaktoren ved gitt østkoordinat. Det er en tilnærming, ikke en full geodetisk beregning (ADR 0001
+    /// krever geodetisk). Skalafaktoren i punktet er nøyaktig nok for avstander på noen hundre meter: avviket
+    /// fra ellipsoiden er langt under en millimeter, mot rundt 0,8 % uten omregning i Vardø.
     /// </summary>
     private static double Ellipsoideavstand(double rutenett, double øst)
     {
