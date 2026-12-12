@@ -4,7 +4,7 @@ import { createPortal } from 'react-dom'
 import { Button } from '@/components/ui/button'
 import { tiltaksdelvalg } from '@/drawing/queries'
 import { RightColumnContext } from '@/map/mapContent'
-import { hentSisteAnalyse, kjørAnalyse } from './api'
+import { hentSisteAnalyse, kjørAnalyse, sisteAnalyseKey } from './api'
 
 const dato = new Intl.DateTimeFormat('nb-NO', { dateStyle: 'long' })
 
@@ -22,7 +22,7 @@ export function AnalyzeTiltak({ prosjektId, onVelg }: Props) {
   const høyre = useContext(RightColumnContext)
   const deler = useQuery(tiltaksdelvalg(prosjektId)).data ?? []
   const klient = useQueryClient()
-  const sisteKey = ['analyse', prosjektId]
+  const sisteKey = sisteAnalyseKey(prosjektId)
   const siste = useQuery({ queryKey: sisteKey, queryFn: () => hentSisteAnalyse(prosjektId) })
   const analyse = useMutation({
     mutationFn: () => kjørAnalyse(prosjektId),
@@ -38,6 +38,11 @@ export function AnalyzeTiltak({ prosjektId, onVelg }: Props) {
         resultat && (
           <section aria-label="Funn" className="flex flex-col gap-2 text-sm">
             <h2 className="text-base font-semibold">Funn</h2>
+            {resultat.utdatert && (
+              <p role="status" className="text-destructive">
+                Utdatert: tiltaksdeler eller eiendommer er endret siden analysen. Analyser på nytt.
+              </p>
+            )}
             {ikkeOk.map((s) => (
               <p key={s.id} role="alert" className="text-destructive">
                 {`${s.navn}: ${s.status}.${s.årsak ? ` ${s.årsak}` : ''}`}

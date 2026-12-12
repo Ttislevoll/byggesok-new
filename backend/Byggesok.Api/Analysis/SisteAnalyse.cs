@@ -5,13 +5,17 @@ public class SisteAnalyse
 {
     public Guid ProsjektId { get; set; }
     public DateTimeOffset Utført { get; set; }
+
+    /// <summary>Avtrykk av tiltaksdelene og eiendommene analysen så. Avviker det fra nå, er analysen utdatert.</summary>
+    public string Grunnlagsavtrykk { get; set; } = "";
     public List<LagretSjekk> Sjekker { get; set; } = [];
     public List<LagretFunn> Funn { get; set; } = [];
 
-    public static SisteAnalyse Fra(Guid prosjektId, Analyse analyse) => new()
+    public static SisteAnalyse Fra(Guid prosjektId, Analyse analyse, string grunnlagsavtrykk) => new()
     {
         ProsjektId = prosjektId,
         Utført = Mikro(analyse.Utført),
+        Grunnlagsavtrykk = grunnlagsavtrykk,
         Sjekker = analyse.Sjekker.Select((s, i) => new LagretSjekk
         {
             ProsjektId = prosjektId, Rekkefølge = i, SjekkId = s.Id, Navn = s.Navn, Status = s.Status, Årsak = s.Årsak,
@@ -26,11 +30,12 @@ public class SisteAnalyse
     /// <summary>Postgres lagrer mikrosekunder. Kuttes før lagring så svaret er likt det som leses senere.</summary>
     private static DateTimeOffset Mikro(DateTimeOffset t) => t.AddTicks(-(t.Ticks % 10));
 
-    public Analyse TilAnalyse() => new(
+    public Analyse TilAnalyse(string gjeldendeAvtrykk) => new(
         Utført,
         Sjekker.OrderBy(s => s.Rekkefølge).Select(s => new Sjekkresultat(s.SjekkId, s.Navn, s.Status, s.Årsak)).ToList(),
         Funn.OrderBy(f => f.Rekkefølge).Select(f => new Funn(
-            f.TiltaksdelId, f.TiltaksdelNavn, f.Sjekk, f.Merkelapp, f.Tekst, f.Kilde, f.Hentet, f.RåVerdi)).ToList());
+            f.TiltaksdelId, f.TiltaksdelNavn, f.Sjekk, f.Merkelapp, f.Tekst, f.Kilde, f.Hentet, f.RåVerdi)).ToList(),
+        Utdatert: Grunnlagsavtrykk != gjeldendeAvtrykk);
 }
 
 public class LagretSjekk

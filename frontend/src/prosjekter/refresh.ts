@@ -1,4 +1,5 @@
 import type { QueryClient } from '@tanstack/react-query'
+import { sisteAnalyseKey } from '@/analysis/api'
 import { tiltaksdelvalg } from '@/drawing/queries'
 import { eiendomsvalg, forslagsvalg, merkTegningenEndret } from '@/eiendom/queries'
 import { hentPåNytt } from '@/lib/queries'
@@ -37,6 +38,7 @@ export async function oppdaterEtterTegning(klient: QueryClient, prosjektId: stri
   if (geometriEndret) merkTegningenEndret(klient, prosjektId)
   await Promise.all([
     klient.invalidateQueries({ queryKey: tiltaksdelvalg(prosjektId).queryKey }),
+    klient.invalidateQueries({ queryKey: sisteAnalyseKey(prosjektId) }),
     oppdaterProsjekter(klient),
   ])
   oppdaterKildesvar(klient, prosjektId)
@@ -46,6 +48,7 @@ export async function oppdaterEtterTegning(klient: QueryClient, prosjektId: stri
 export async function oppdaterEtterEiendom(klient: QueryClient, prosjektId: string) {
   await Promise.all([
     klient.invalidateQueries({ queryKey: eiendomsvalg(prosjektId).queryKey }),
+    klient.invalidateQueries({ queryKey: sisteAnalyseKey(prosjektId) }),
     oppdaterProsjekter(klient),
   ])
   // Hva som ligger utenfor eiendommene

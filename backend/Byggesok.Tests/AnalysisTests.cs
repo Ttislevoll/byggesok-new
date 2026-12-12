@@ -212,6 +212,90 @@ public class AnalysisTests(TestApp app) : IClassFixture<TestApp>
         Assert.Equal(System.Net.HttpStatusCode.NotFound, (await klient.GetAsync($"/api/prosjekter/{prosjekt}/analyse")).StatusCode);
     }
 
+    [Fact]
+    public async Task Ny_analyse_er_ikke_utdatert()
+    {
+        var klient = app.CreateClient();
+        var prosjekt = await NyttProsjekt(klient);
+        await LeggTilEiendom(klient, prosjekt, bnr: 900);
+        await Tegn(klient, prosjekt, EnMeterFraGrensen, "Mur 1");
+
+        Assert.False((await Analyser(klient, prosjekt)).GetProperty("utdatert").GetBoolean());
+        Assert.False((await Hent(klient, prosjekt)).GetProperty("utdatert").GetBoolean());
+    }
+
+    [Fact]
+    public async Task Endret_tiltaksdel_gjør_analysen_utdatert_og_ny_analyse_fjerner_det()
+    {
+        var klient = app.CreateClient();
+        var prosjekt = await NyttProsjekt(klient);
+        await Tegn(klient, prosjekt, EnMeterFraGrensen, "Mur 1");
+        await Analyser(klient, prosjekt);
+        var id = await EnTiltaksdel(klient, prosjekt);
+
+        (await klient.PutAsJsonAsync($"/api/prosjekter/{prosjekt}/tiltaksdeler/{id}", new { navn = "Mur 1b" })).EnsureSuccessStatusCode();
+
+        Assert.True((await Hent(klient, prosjekt)).GetProperty("utdatert").GetBoolean());
+        await Analyser(klient, prosjekt);
+        Assert.False((await Hent(klient, prosjekt)).GetProperty("utdatert").GetBoolean());
+    }
+
+    [Fact]
+    public async Task Ny_eller_slettet_tiltaksdel_gjør_analysen_utdatert()
+    {
+        var klient = app.CreateClient();
+        var prosjekt = await NyttProsjekt(klient);
+        await Tegn(klient, prosjekt, EnMeterFraGrensen, "Mur 1");
+        await Analyser(klient, prosjekt);
+
+        await Tegn(klient, prosjekt, Utenfor, "Garasje");
+        Assert.True((await Hent(klient, prosjekt)).GetProperty("utdatert").GetBoolean());
+
+        await Analyser(klient, prosjekt);
+        var tom = await NyttProsjekt(klient);
+        await Tegn(klient, tom, Utenfor, "Garasje");
+        await Analyser(klient, tom);
+        (await klient.DeleteAsync($"/api/prosjekter/{tom}/tiltaksdeler/{await EnTiltaksdel(klient, tom)}")).EnsureSuccessStatusCode();
+        Assert.True((await Hent(klient, tom)).GetProperty("utdatert").GetBoolean());
+    }
+
+    [Fact]
+    public async Task Ny_eller_fjernet_eiendom_gjør_analysen_utdatert()
+    {
+        var klient = app.CreateClient();
+        var prosjekt = await NyttProsjekt(klient);
+        await Tegn(klient, prosjekt, EnMeterFraGrensen, "Mur 1");
+        await Analyser(klient, prosjekt);
+
+        await LeggTilEiendom(klient, prosjekt, bnr: 900);
+        Assert.True((await Hent(klient, prosjekt)).GetProperty("utdatert").GetBoolean());
+
+        await Analyser(klient, prosjekt);
+        var eiendom = (await klient.GetFromJsonAsync<JsonElement>($"/api/prosjekter/{prosjekt}/eiendommer"))
+            .EnumerateArray().First().GetProperty("id").GetString();
+        (await klient.DeleteAsync($"/api/prosjekter/{prosjekt}/eiendommer/{eiendom}")).EnsureSuccessStatusCode();
+        Assert.True((await Hent(klient, prosjekt)).GetProperty("utdatert").GetBoolean());
+    }
+
+    [Fact]
+    public async Task Endret_prosjektnavn_gjør_ikke_analysen_utdatert()
+    {
+        var klient = app.CreateClient();
+        var prosjekt = await NyttProsjekt(klient);
+        await Analyser(klient, prosjekt);
+
+        (await klient.PutAsJsonAsync($"/api/prosjekter/{prosjekt}", new { navn = "Nytt navn" })).EnsureSuccessStatusCode();
+
+        Assert.False((await Hent(klient, prosjekt)).GetProperty("utdatert").GetBoolean());
+    }
+
+    private static Task<JsonElement> Hent(HttpClient klient, string prosjekt) =>
+        klient.GetFromJsonAsync<JsonElement>($"/api/prosjekter/{prosjekt}/analyse");
+
+    private static async Task<string> EnTiltaksdel(HttpClient klient, string prosjekt) =>
+        (await klient.GetFromJsonAsync<JsonElement>($"/api/prosjekter/{prosjekt}/tiltaksdeler"))
+        .EnumerateArray().First().GetProperty("id").GetString()!;
+
     private class TestSjekk(string id, Func<AnalyseGrunnlag, Task<IReadOnlyList<Funn>>> kjør) : IAnalysisCheck
     {
         public string Id => id;
