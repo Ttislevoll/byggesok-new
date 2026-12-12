@@ -158,3 +158,27 @@ test('funnene er borte når man har vært i et annet prosjekt', async () => {
   await screen.findByRole('button', { name: 'Analyser tiltak' })
   expect(screen.queryByRole('region', { name: 'Funn' })).toBeNull()
 })
+
+test('et prosjekt uten tiltaksdeler får en tydelig melding i stedet for funn', async () => {
+  vis([])
+  await analyser()
+
+  const funnene = await screen.findByRole('region', { name: 'Funn' })
+  within(funnene).getByText('Prosjektet har ingen tiltaksdeler å analysere. Tegn en tiltaksdel først.')
+  expect(within(funnene).queryByText('Ingen funn')).toBeNull()
+})
+
+test('et prosjekt uten teigkopier sier det tydelig, og tiltaksdelene vises likevel', async () => {
+  vis([del('t1', 'Mur 1')], () =>
+    Response.json(
+      analyse({
+        sjekker: [{ ...nabogrenseOk, status: 'ikke kontrollert', årsak: 'Prosjektet har ingen teigkopier' }],
+      }),
+    ),
+  )
+  await analyser()
+
+  const funnene = await screen.findByRole('region', { name: 'Funn' })
+  within(funnene).getByText('Nabogrense: ikke kontrollert. Prosjektet har ingen teigkopier')
+  within(funnene).getByRole('group', { name: 'Mur 1' })
+})
