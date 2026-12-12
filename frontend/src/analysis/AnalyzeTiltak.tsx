@@ -1,25 +1,86 @@
-import { useContext, useState } from 'react'
+import { useMutation, useQuery } from '@tanstack/react-query'
+import { useContext } from 'react'
 import { createPortal } from 'react-dom'
 import { Button } from '@/components/ui/button'
+import { tiltaksdelvalg } from '@/drawing/queries'
 import { RightColumnContext } from '@/map/mapContent'
+import { kjørAnalyse } from './api'
+
+const dato = new Intl.DateTimeFormat('nb-NO', { dateStyle: 'long' })
+
+type Props = {
+  prosjektId: string
+  /** Et klikk på en tiltaksdel i funnene */
+  onVelg: (tiltaksdelId: string) => void
+}
 
 /**
- * Nederst i høyre kolonne. Analysen kommer i milepæl 2, så knappen sier bare at ingenting er kontrollert.
- * Meldingen lagres ikke og står til man forlater prosjektet.
+ * Nederst i høyre kolonne: knappen som kjører alle sjekkene i backend, og funnene over den.
+ * Resultatet lagres ikke og står til man forlater prosjektet.
  */
-export function AnalyzeTiltak() {
+export function AnalyzeTiltak({ prosjektId, onVelg }: Props) {
   const høyre = useContext(RightColumnContext)
-  const [trykket, setTrykket] = useState(false)
+  const deler = useQuery(tiltaksdelvalg(prosjektId)).data ?? []
+  const analyse = useMutation({ mutationFn: () => kjørAnalyse(prosjektId) })
   if (!høyre) return null
-  return createPortal(
-    <section aria-label="Analyse" className="sticky bottom-0 mt-auto flex flex-col gap-2 bg-neutral-200 pt-2 text-sm">
-      {trykket && (
-        <p role="status" className="rounded-md border bg-background p-2">
-          Analyse er ikke tilgjengelig ennå. Ingenting i prosjektet er kontrollert.
-        </p>
+
+  const resultat = analyse.data
+  const ikkeOk = resultat?.sjekker.filter((s) => s.status !== 'ok') ?? []
+  return (
+    <>
+      {createPortal(
+        resultat && (
+          <section aria-label="Funn" className="flex flex-col gap-2 text-sm">
+            <h2 className="text-base font-semibold">Funn</h2>
+            {ikkeOk.map((s) => (
+              <p key={s.id} role="alert" className="text-destructive">
+                {`${s.navn}: ${s.status}.${s.årsak ? ` ${s.årsak}` : ''}`}
+              </p>
+            ))}
+            {deler.map((del) => {
+              const funn = resultat.funn.filter((f) => f.tiltaksdelId === del.id)
+              return (
+                <div key={del.id} role="group" aria-label={del.navn} className="flex flex-col gap-1">
+                  <button
+                    type="button"
+                    className="cursor-pointer self-start text-left font-medium underline underline-offset-4 break-words"
+                    onClick={() => onVelg(del.id)}
+                  >
+                    {del.navn}
+                  </button>
+                  {funn.length === 0 && <p className="text-muted-foreground">Ingen funn</p>}
+                  <ul className="flex flex-col gap-1">
+                    {funn.map((f) => (
+                      <li key={`${f.sjekk}-${f.tekst}`} className="rounded-md border bg-background px-2 py-1 break-words">
+                        <p>{f.tekst}</p>
+                        <p className="text-xs">{f.merkelapp}</p>
+                        <p className="text-xs text-muted-foreground">
+                          {`Kilde: ${f.kilde}, hentet ${dato.format(new Date(f.hentet))}`}
+                        </p>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )
+            })}
+          </section>
+        ),
+        høyre,
       )}
-      <Button onClick={() => setTrykket(true)}>Analyser tiltak</Button>
-    </section>,
-    høyre,
+      {createPortal(
+        <section aria-label="Analyse" className="sticky bottom-0 mt-auto flex flex-col gap-2 bg-neutral-200 pt-2 text-sm">
+          {analyse.isPending && <p role="status">Analyserer …</p>}
+          {analyse.isError && (
+            <p role="alert" className="text-destructive">
+              Analysen feilet
+            </p>
+          )}
+          <Button disabled={analyse.isPending} onClick={() => analyse.mutate()}>
+            Analyser tiltak
+          </Button>
+        </section>,
+        høyre,
+      )}
+    </>
   )
 }
