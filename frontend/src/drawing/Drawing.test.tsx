@@ -68,6 +68,7 @@ function vis({ deler = [] as Tiltaksdel[], lagringSvikter = false, ventPåLagrin
     if (url === '/api/status') return Response.json({ database: true, postgisVersjon: '3.4.2' })
     if (url === '/api/prosjekter/1' && metode === 'DELETE') return new Response(null, { status: 204 })
     if (url === '/api/prosjekter') return Response.json([prosjekt])
+    if (url.endsWith('/analyse')) return new Response(null, { status: 204 })
     if (!url.includes('/tiltaksdeler')) return Response.json([])
     if (metode === 'GET') return Response.json(deler)
     // Som en ekte server: skjermen rekker å bli tegnet før feilen kommer

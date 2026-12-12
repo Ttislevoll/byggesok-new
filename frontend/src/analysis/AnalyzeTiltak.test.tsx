@@ -37,13 +37,23 @@ const funn = (tiltaksdelId: string, tiltaksdelNavn: string, tekst: string): Anal
 
 const nabogrenseOk = { id: 'nabogrense', navn: 'Nabogrense', status: 'ok', årsak: null } as const
 
-function vis(deler: Tiltaksdel[] = [], svar: () => Response | Promise<Response> = () => Response.json(analyse())) {
+function vis(
+  deler: Tiltaksdel[] = [],
+  svar: () => Response | Promise<Response> = () => Response.json(analyse()),
+  lagretAnalyse?: Analyse,
+) {
   const kall: { metode: string; url: string }[] = []
+  let lagret: Response | null = lagretAnalyse ? Response.json(lagretAnalyse) : null
   vi.stubGlobal('fetch', async (url: string, valg: RequestInit = {}) => {
     kall.push({ metode: valg.method ?? 'GET', url })
     if (url === '/api/status') return Response.json({ database: true, postgisVersjon: '3.4.2' })
     if (url === '/api/prosjekter') return Response.json([prosjekt('1', 'Mur mot veien'), prosjekt('2', 'Garasjen')])
-    if (url === '/api/prosjekter/1/analyse') return svar()
+    if (url === '/api/prosjekter/1/analyse' && valg.method === 'POST') {
+      const nytt = await svar()
+      if (nytt.ok) lagret = nytt.clone()
+      return nytt
+    }
+    if (url === '/api/prosjekter/1/analyse') return lagret ? lagret.clone() : new Response(null, { status: 204 })
     if (url === '/api/prosjekter/1/tiltaksdeler') return Response.json(deler)
     return Response.json([])
   })
@@ -147,14 +157,25 @@ test('feiler selve analysen, står det i høyre kolonne og man kan prøve igjen'
   expect(screen.queryByText('Analysen feilet')).toBeNull()
 })
 
-test('funnene er borte når man har vært i et annet prosjekt', async () => {
-  const { ruter } = vis([del('t1', 'Mur 1')])
+test('siste lagrede analyse vises når prosjektet åpnes, uten at man trykker «Analyser tiltak»', async () => {
+  const { kall } = vis([del('t1', 'Mur 1')], undefined, analyse({ funn: [funn('t1', 'Mur 1', '2,3 m til nabogrensen.')] }))
+
+  const funnene = await screen.findByRole('region', { name: 'Funn' })
+
+  within(funnene).getByText('2,3 m til nabogrensen.')
+  expect(kall.filter((k) => k.metode === 'POST')).toEqual([])
+})
+
+test('funnene står igjen når man har vært i et annet prosjekt, og en ny analyse overskriver dem', async () => {
+  const { ruter } = vis([del('t1', 'Mur 1')], () =>
+    Response.json(analyse({ funn: [funn('t1', 'Mur 1', 'Ny analyse')] })),
+  )
   await analyser()
-  await screen.findByRole('region', { name: 'Funn' })
+  await screen.findByText('Ny analyse')
 
   await act(() => ruter.navigate('/prosjekter/2'))
   await act(() => ruter.navigate('/prosjekter/1'))
 
-  await screen.findByRole('button', { name: 'Analyser tiltak' })
-  expect(screen.queryByRole('region', { name: 'Funn' })).toBeNull()
+  await screen.findByText('Ny analyse')
+  expect(screen.getAllByRole('region', { name: 'Funn' })).toHaveLength(1)
 })

@@ -26,6 +26,7 @@ type Prosjekt = {
 function vis(sti = '/', prosjekter: Prosjekt[] = [], feilVedLagring = false) {
   vi.stubGlobal('fetch', async (url: string, valg: RequestInit = {}) => {
     if (url === '/api/status') return Response.json({ database: true, postgisVersjon: '3.4.2' })
+    if (url.endsWith('/analyse')) return new Response(null, { status: 204 })
     if (url === '/api/kommuner' || url.endsWith('/eiendommer') || url.endsWith('/tiltaksdeler')) return Response.json([])
     const id = url.split('/')[3]
     const metode = valg.method ?? 'GET'
