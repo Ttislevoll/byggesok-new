@@ -25,6 +25,93 @@ namespace Byggesok.Api.Database.Migrations
             NpgsqlModelBuilderExtensions.HasPostgresExtension(modelBuilder, "postgis");
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("Byggesok.Api.Analysis.LagretFunn", b =>
+                {
+                    b.Property<Guid>("ProsjektId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Rekkefølge")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset>("Hentet")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Kilde")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Merkelapp")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<double?>("RåVerdi")
+                        .HasColumnType("double precision");
+
+                    b.Property<string>("Sjekk")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Tekst")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<Guid>("TiltaksdelId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("TiltaksdelNavn")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("ProsjektId", "Rekkefølge");
+
+                    b.ToTable("AnalyseFunn", (string)null);
+                });
+
+            modelBuilder.Entity("Byggesok.Api.Analysis.LagretSjekk", b =>
+                {
+                    b.Property<Guid>("ProsjektId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Rekkefølge")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Navn")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("SjekkId")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Årsak")
+                        .HasColumnType("text");
+
+                    b.HasKey("ProsjektId", "Rekkefølge");
+
+                    b.ToTable("AnalyseSjekker", (string)null);
+                });
+
+            modelBuilder.Entity("Byggesok.Api.Analysis.SisteAnalyse", b =>
+                {
+                    b.Property<Guid>("ProsjektId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Grunnlagsavtrykk")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateTimeOffset>("Utført")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("ProsjektId");
+
+                    b.ToTable("SisteAnalyser", (string)null);
+                });
+
             modelBuilder.Entity("Byggesok.Api.Eiendom.Teigkopi", b =>
                 {
                     b.Property<Guid>("Id")
@@ -200,6 +287,33 @@ namespace Byggesok.Api.Database.Migrations
                     b.ToTable("Tiltaksdeler", (string)null);
                 });
 
+            modelBuilder.Entity("Byggesok.Api.Analysis.LagretFunn", b =>
+                {
+                    b.HasOne("Byggesok.Api.Analysis.SisteAnalyse", null)
+                        .WithMany("Funn")
+                        .HasForeignKey("ProsjektId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Byggesok.Api.Analysis.LagretSjekk", b =>
+                {
+                    b.HasOne("Byggesok.Api.Analysis.SisteAnalyse", null)
+                        .WithMany("Sjekker")
+                        .HasForeignKey("ProsjektId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Byggesok.Api.Analysis.SisteAnalyse", b =>
+                {
+                    b.HasOne("Byggesok.Api.Prosjekter.Prosjekt", null)
+                        .WithOne()
+                        .HasForeignKey("Byggesok.Api.Analysis.SisteAnalyse", "ProsjektId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Byggesok.Api.Eiendom.Teigkopi", b =>
                 {
                     b.HasOne("Byggesok.Api.Prosjekter.ProsjektEiendom", null)
@@ -225,6 +339,13 @@ namespace Byggesok.Api.Database.Migrations
                         .HasForeignKey("ProsjektId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("Byggesok.Api.Analysis.SisteAnalyse", b =>
+                {
+                    b.Navigation("Funn");
+
+                    b.Navigation("Sjekker");
                 });
 
             modelBuilder.Entity("Byggesok.Api.Prosjekter.Prosjekt", b =>

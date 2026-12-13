@@ -71,6 +71,7 @@ function vis({ svar = () => liste(), deler = [mur], eiendommer = [] }: Valg = {}
       return Response.json(lagrede)
     }
     if (url.includes('/tiltaksdeler')) return Response.json(metode === 'PUT' ? deler[0] : deler)
+    if (url.endsWith('/analyse')) return new Response(null, { status: 204 })
     return Response.json([])
   })
 

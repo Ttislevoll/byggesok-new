@@ -28,16 +28,21 @@ const ingen: never[] = []
 /** Id i kartet for det som er tegnet, men ikke lagret */
 const utkastId = 'ny'
 
+/** Ber om at en tiltaksdel velges. `nr` øker for hver forespørsel, så samme tiltaksdel kan velges igjen. */
+export type Valgforespørsel = { id: string; nr: number }
+
 type Props = {
   prosjektId: string
   /** Kalles når man skal arbeide med tiltaksdelene, så de ikke er skjult. Må være stabil. */
   onVisLaget: () => void
   /** Om det tegnes eller redigeres i kartet, så laget ikke kan skjules. Må være stabil. */
   onArbeid: (pågår: boolean) => void
+  /** Velger tiltaksdelen som om man hadde klikket på den i listen */
+  valgforespørsel?: Valgforespørsel | null
 }
 
 /** Tegning, liste og valg av tiltaksdelene i et prosjekt. */
-export function Tiltaksdeler({ prosjektId, onVisLaget, onArbeid }: Props) {
+export function Tiltaksdeler({ prosjektId, onVisLaget, onArbeid, valgforespørsel }: Props) {
   const endringer = useTiltaksdelChanges(prosjektId)
   const høyre = useContext(RightColumnContext)
   const deler = useQuery(tiltaksdelvalg(prosjektId))
@@ -141,6 +146,15 @@ export function Tiltaksdeler({ prosjektId, onVisLaget, onArbeid }: Props) {
       kanGjøreOm,
     }
   })
+  // Hver forespørsel behandles én gang, også når siden tegnes på nytt
+  const behandlet = useRef(valgforespørsel?.nr ?? 0)
+  useEffect(() => {
+    if (!valgforespørsel || valgforespørsel.nr === behandlet.current) return
+    behandlet.current = valgforespørsel.nr
+    onVisLaget()
+    gjeldende.current.velg(valgforespørsel.id)
+  }, [valgforespørsel, onVisLaget])
+
   const [faste] = useState(() => ({
     onRedigert: (geometri: Geometri) => gjeldende.current.redigerGeometri(geometri),
     onFerdig: () => setRedigert(null),

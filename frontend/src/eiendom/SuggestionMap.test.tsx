@@ -71,6 +71,7 @@ function vis() {
       return Response.json({ ...matrikkel(bnr), kommunenavn: 'Askøy', adresser: [], teiger: teigene(bnr) })
     }
     if (url.includes('/tiltaksdeler')) return Response.json([kabel])
+    if (url.endsWith('/analyse')) return new Response(null, { status: 204 })
     return Response.json([])
   })
 

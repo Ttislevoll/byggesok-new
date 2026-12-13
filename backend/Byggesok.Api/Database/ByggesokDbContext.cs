@@ -1,3 +1,4 @@
+using Byggesok.Api.Analysis;
 using Byggesok.Api.Eiendom;
 using Byggesok.Api.Prosjekter;
 using Microsoft.EntityFrameworkCore;
@@ -23,6 +24,19 @@ public class ByggesokDbContext(DbContextOptions<ByggesokDbContext> options) : Db
         var teig = modelBuilder.Entity<Teigkopi>();
         teig.ToTable("Teigkopier");
         teig.Property(t => t.Geometri).HasColumnType("geometry(Polygon, 25832)");
+
+        var analyse = modelBuilder.Entity<SisteAnalyse>();
+        analyse.ToTable("SisteAnalyser");
+        analyse.HasKey(a => a.ProsjektId);
+        analyse.HasOne<Prosjekt>().WithOne().HasForeignKey<SisteAnalyse>(a => a.ProsjektId).OnDelete(DeleteBehavior.Cascade);
+        analyse.HasMany(a => a.Sjekker).WithOne().HasForeignKey(s => s.ProsjektId).OnDelete(DeleteBehavior.Cascade);
+        analyse.HasMany(a => a.Funn).WithOne().HasForeignKey(f => f.ProsjektId).OnDelete(DeleteBehavior.Cascade);
+        var lagretSjekk = modelBuilder.Entity<LagretSjekk>();
+        lagretSjekk.ToTable("AnalyseSjekker").HasKey(s => new { s.ProsjektId, s.Rekkefølge });
+        lagretSjekk.Property(s => s.Status).HasConversion<string>();
+        var lagretFunn = modelBuilder.Entity<LagretFunn>();
+        lagretFunn.ToTable("AnalyseFunn").HasKey(f => new { f.ProsjektId, f.Rekkefølge });
+        lagretFunn.Property(f => f.Merkelapp).HasConversion<string>();
 
         var tiltaksdel = modelBuilder.Entity<Tiltaksdel>();
         tiltaksdel.ToTable("Tiltaksdeler");

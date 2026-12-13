@@ -1,3 +1,4 @@
+using Byggesok.Api.Analysis;
 using Byggesok.Api.Database;
 using Byggesok.Api.Eiendom;
 using Byggesok.Api.MapServices;
@@ -19,6 +20,8 @@ builder.Services.AddScoped<EiendomSearch>();
 builder.Services.AddScoped<ProsjektEiendomService>();
 builder.Services.AddScoped<SuggestionService>();
 builder.Services.AddScoped<PlanProposalService>();
+builder.Services.AddScoped<AnalysisService>();
+builder.Services.AddSingleton<IAnalysisCheck, BoundaryCheck>();
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<SourceUnavailableHandler>();
 
